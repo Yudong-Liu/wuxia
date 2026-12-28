@@ -1,0 +1,3024 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>侠影 · 一剑封喉</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --background: #0c1014;
+      --card: #141b20;
+      --border: #2a363d;
+      --foreground: #f4f4f5;
+      --muted-foreground: #a1a1aa;
+      --primary: #0d9488;
+      --primary-foreground: #ffffff;
+    }
+    html, body {
+      overscroll-behavior: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    canvas {
+      touch-action: none;
+    }
+    .touch-btn {
+      touch-action: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: transform 0.06s ease, box-shadow 0.12s ease;
+    }
+    .touch-btn:active, .touch-btn.pressed {
+      transform: scale(0.91);
+    }
+    .kbd {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      border: 1px solid var(--border);
+      background: var(--background);
+      color: var(--foreground);
+      min-width: 22px;
+    }
+    /* Immersive Fullscreen & Forced Landscape Mode */
+    #stageWrapper.immersive {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      z-index: 9999;
+      background: #0c1014;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #stageWrapper.immersive.rotated {
+      inset: auto;
+      top: 50%;
+      left: 50%;
+      width: 100dvh;
+      height: 100vw;
+      transform: translate(-50%, -50%) rotate(90deg);
+      transform-origin: center center;
+    }
+    #stageWrapper.immersive #gameCanvas {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-0 m-0">
+  <div class="max-w-5xl mx-auto p-2 sm:p-4 space-y-2.5">
+    <!-- Top Header & Mode Bar -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-2.5 sm:p-3 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-teal-700 text-amber-100 border border-amber-400/50 flex items-center justify-center font-bold text-sm sm:text-base shadow">
+          侠
+        </div>
+        <div>
+          <h1 class="text-sm sm:text-base font-bold leading-tight">侠影 · 2.5D 江湖论剑</h1>
+          <p class="text-xs text-[var(--muted-foreground)]">水墨武侠 · 拆招破招 · 轻功身法 · 一剑封喉</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs">
+        <div class="flex items-center gap-0.5 bg-[var(--background)] border border-[var(--border)] rounded-lg p-0.5">
+          <button data-ai="train" class="ai-btn px-2 py-1 rounded-md font-medium transition">木人桩</button>
+          <button data-ai="normal" class="ai-btn px-2 py-1 rounded-md font-medium transition">江湖客</button>
+          <button data-ai="master" class="ai-btn px-2 py-1 rounded-md font-medium transition">宗师</button>
+        </div>
+        <button id="btnFullscreenTop" class="px-2.5 py-1.5 rounded-lg bg-teal-600 text-white hover:bg-teal-500 transition font-bold">
+          ⛶ 横屏全屏
+        </button>
+        <button id="toggleTouch" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:opacity-80 transition font-medium">
+          📱 触屏键位
+        </button>
+        <button id="btnLayoutTop" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:opacity-80 transition font-medium">
+          ⚙ 键位
+        </button>
+        <button id="toggleSound" class="px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:opacity-80 transition font-medium">
+          🔊 音效
+        </button>
+        <button id="resetMatch" class="px-2.5 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition font-medium">
+          重开
+        </button>
+      </div>
+    </div>
+
+    <!-- Weapon Bar -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span class="text-[var(--muted-foreground)] font-medium">兵刃(1/2/3):</span>
+        <button data-melee="katana" class="melee-btn px-2.5 py-1 rounded-lg border border-[var(--border)] transition font-medium">
+          1. 雁翎刀 <span class="opacity-70 hidden sm:inline">孤月斩</span>
+        </button>
+        <button data-melee="sword" class="melee-btn px-2.5 py-1 rounded-lg border border-[var(--border)] transition font-medium">
+          2. 青霜剑 <span class="opacity-70 hidden sm:inline">一剑封喉</span>
+        </button>
+        <button data-melee="axe" class="melee-btn px-2.5 py-1 rounded-lg border border-[var(--border)] transition font-medium">
+          3. 宣花双斧 <span class="opacity-70 hidden sm:inline">十字劈/旋风斩</span>
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span class="text-[var(--muted-foreground)] font-medium">暗器(4/5):</span>
+        <button data-ranged="shuriken" class="ranged-btn px-2.5 py-1 rounded-lg border border-[var(--border)] transition font-medium">
+          4. 梅花镖
+        </button>
+        <button data-ranged="kunai" class="ranged-btn px-2.5 py-1 rounded-lg border border-[var(--border)] transition font-medium">
+          5. 柳叶飞刀(双发)
+        </button>
+      </div>
+    </div>
+
+    <!-- Main Arena Card -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden relative">
+      <!-- Top HUD (Normal Mode) -->
+      <div class="px-3 py-2 border-b border-[var(--border)] flex items-center justify-between gap-3 text-xs">
+        <div class="flex-1 space-y-1 min-w-0">
+          <div class="flex items-center justify-between">
+            <span class="font-bold flex items-center gap-1.5 truncate">
+              <span class="w-2.5 h-2.5 rounded-full bg-teal-500 shrink-0"></span>
+              少侠 (你)
+              <span id="p1HpPips" class="inline-flex items-center gap-0.5 ml-1">
+                <span class="w-3.5 h-2 rounded-sm bg-rose-500 inline-block"></span>
+                <span class="w-3.5 h-2 rounded-sm bg-rose-500 inline-block"></span>
+                <span class="w-3.5 h-2 rounded-sm bg-rose-500 inline-block"></span>
+              </span>
+              <span id="p1WeaponBadge" class="font-normal px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)] hidden sm:inline">雁翎刀 / 梅花镖</span>
+            </span>
+            <span id="p1Score" class="font-mono font-bold text-base">0</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="text-[var(--muted-foreground)] shrink-0">内力</span>
+            <div class="flex-1 h-2 rounded-full bg-[var(--background)] border border-[var(--border)] overflow-hidden">
+              <div id="p1StaminaBar" class="h-full bg-teal-500 transition-all duration-75" style="width:100%"></div>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-[var(--muted-foreground)]">
+            <span id="p1DodgeCd">身法: 就绪</span>
+            <span id="p1RangedCd">暗器: 就绪</span>
+            <span id="clashHud" class="text-amber-500 font-bold hidden">拆招 0/3</span>
+          </div>
+        </div>
+
+        <div class="text-center shrink-0 px-1.5">
+          <div class="text-xs text-[var(--muted-foreground)]">回合</div>
+          <div id="roundNum" class="font-mono font-bold text-lg leading-tight">1</div>
+          <div id="aiWeaponBadge" class="text-xs text-[var(--muted-foreground)]">敌: 雁翎刀</div>
+        </div>
+
+        <div class="flex-1 space-y-1 min-w-0">
+          <div class="flex items-center justify-between">
+            <span id="aiScore" class="font-mono font-bold text-base">0</span>
+            <span class="font-bold flex items-center gap-1.5">
+              <span id="aiHpPips" class="inline-flex items-center gap-0.5 mr-1">
+                <span class="w-3.5 h-2 rounded-sm bg-rose-500 inline-block"></span>
+                <span class="w-3.5 h-2 rounded-sm bg-rose-500 inline-block"></span>
+                <span class="w-3.5 h-2 rounded-sm bg-rose-500 inline-block"></span>
+              </span>
+              江湖宿敌
+              <span class="w-2.5 h-2.5 rounded-full bg-rose-600 shrink-0"></span>
+            </span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <div class="flex-1 h-2 rounded-full bg-[var(--background)] border border-[var(--border)] overflow-hidden">
+              <div id="aiStaminaBar" class="h-full bg-amber-500 ml-auto transition-all duration-75" style="width:100%"></div>
+            </div>
+            <span class="text-[var(--muted-foreground)] shrink-0">内力</span>
+          </div>
+          <div class="flex flex-wrap items-center justify-end gap-2 text-[var(--muted-foreground)]">
+            <span id="aiDodgeCd">身法: 就绪</span>
+            <span id="aiRangedCd">暗器: 就绪</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Canvas + Touch Overlay + Immersive HUD -->
+      <div id="stageWrapper" class="relative w-full bg-[var(--background)] overflow-hidden">
+        <canvas id="gameCanvas" width="960" height="520" class="w-full h-auto block cursor-crosshair focus:outline-none" tabindex="0"></canvas>
+
+        <!-- Compact Floating Top HUD (Visible Only in Fullscreen / Immersive Mode) -->
+        <div id="immersiveHud" class="hidden absolute top-2 left-3 right-3 z-20 pointer-events-none flex items-center justify-between gap-2 text-xs text-white">
+          <div class="pointer-events-auto flex items-center gap-1.5 bg-black/55 backdrop-blur-sm border border-amber-200/20 rounded-full px-3 py-1">
+            <span id="fsP1Hp" class="inline-flex items-center gap-0.5">
+              <span class="w-3 h-2 rounded-sm bg-rose-500 inline-block"></span>
+              <span class="w-3 h-2 rounded-sm bg-rose-500 inline-block"></span>
+              <span class="w-3 h-2 rounded-sm bg-rose-500 inline-block"></span>
+            </span>
+            <div class="w-14 h-2 rounded-full bg-white/20 overflow-hidden">
+              <div id="fsP1Stamina" class="h-full bg-teal-400" style="width:100%"></div>
+            </div>
+            <button data-melee="katana" class="fs-melee px-1.5 py-0.5 rounded bg-white/15 font-medium">刀</button>
+            <button data-melee="sword" class="fs-melee px-1.5 py-0.5 rounded bg-white/15 font-medium">剑</button>
+            <button data-melee="axe" class="fs-melee px-1.5 py-0.5 rounded bg-white/15 font-medium">斧</button>
+            <span class="opacity-40">|</span>
+            <button data-ranged="shuriken" class="fs-ranged px-1.5 py-0.5 rounded bg-white/15 font-medium">镖</button>
+            <button data-ranged="kunai" class="fs-ranged px-1.5 py-0.5 rounded bg-white/15 font-medium">飞刀</button>
+          </div>
+
+          <div class="bg-black/60 backdrop-blur-sm border border-amber-200/20 rounded-full px-3.5 py-1 font-mono font-bold text-sm flex items-center gap-2">
+            <span id="fsP1Score" class="text-teal-300">0</span>
+            <span class="text-amber-200/60 text-xs">论剑</span>
+            <span id="fsAiScore" class="text-rose-400">0</span>
+          </div>
+
+          <div class="pointer-events-auto flex items-center gap-1.5 bg-black/55 backdrop-blur-sm border border-amber-200/20 rounded-full px-2.5 py-1">
+            <span id="fsAiHp" class="inline-flex items-center gap-0.5">
+              <span class="w-3 h-2 rounded-sm bg-rose-500 inline-block"></span>
+              <span class="w-3 h-2 rounded-sm bg-rose-500 inline-block"></span>
+              <span class="w-3 h-2 rounded-sm bg-rose-500 inline-block"></span>
+            </span>
+            <div class="w-12 h-2 rounded-full bg-white/20 overflow-hidden hidden sm:block">
+              <div id="fsAiStamina" class="h-full bg-amber-400 ml-auto" style="width:100%"></div>
+            </div>
+            <button id="btnLayoutFs" class="px-2 py-0.5 rounded-full bg-white/15 hover:bg-white/25 font-medium">⚙ 键位</button>
+            <button id="btnRotateFs" class="px-2 py-0.5 rounded-full bg-white/15 hover:bg-white/25 font-medium">🔄 旋转</button>
+            <button id="btnExitFs" class="px-2 py-0.5 rounded-full bg-rose-600/85 hover:bg-rose-500 font-medium">✕ 退出</button>
+          </div>
+        </div>
+
+        <!-- Touch Layout Customizer Modal (Works in Normal & Fullscreen/Rotated Modes!) -->
+        <div id="layoutPanel" class="hidden absolute top-11 right-3 z-40 w-64 bg-stone-900/95 text-white border border-amber-200/30 rounded-xl p-3 shadow-2xl text-xs space-y-2.5 backdrop-blur-md">
+          <div class="flex items-center justify-between border-b border-white/15 pb-1.5">
+            <span class="font-bold text-amber-200">⚙ 触屏键位自定义</span>
+            <button id="closeLayoutPanel" class="px-1.5 py-0.5 rounded bg-white/15 hover:bg-white/25">完成</button>
+          </div>
+
+          <div class="space-y-1">
+            <div class="text-white/75">左摇杆位置</div>
+            <div class="grid grid-cols-3 gap-1">
+              <button data-joypos="mid" class="joypos-btn py-1 rounded bg-white/15 font-medium">左中(防滑)</button>
+              <button data-joypos="top" class="joypos-btn py-1 rounded bg-white/15 font-medium">左上</button>
+              <button data-joypos="bot" class="joypos-btn py-1 rounded bg-white/15 font-medium">左下</button>
+            </div>
+          </div>
+
+          <div class="space-y-1">
+            <div class="text-white/75">右手技能区位置</div>
+            <div class="grid grid-cols-2 gap-1">
+              <button data-rightpos="bot" class="rightpos-btn py-1 rounded bg-white/15 font-medium">右下</button>
+              <button data-rightpos="mid" class="rightpos-btn py-1 rounded bg-white/15 font-medium">右中(防滑)</button>
+            </div>
+          </div>
+
+          <div class="space-y-1">
+            <div class="flex items-center justify-between text-white/75">
+              <span>防误触安全边距</span>
+              <span id="marginVal" class="font-mono text-amber-200">28px</span>
+            </div>
+            <input id="marginSlider" type="range" min="12" max="72" value="28" class="w-full accent-teal-500" />
+          </div>
+
+          <div class="space-y-1">
+            <div class="text-white/75">键位大小</div>
+            <div class="grid grid-cols-3 gap-1">
+              <button data-uiscale="0.85" class="uiscale-btn py-1 rounded bg-white/15 font-medium">小</button>
+              <button data-uiscale="1" class="uiscale-btn py-1 rounded bg-white/15 font-medium">中</button>
+              <button data-uiscale="1.15" class="uiscale-btn py-1 rounded bg-white/15 font-medium">大</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Compact Single-Thumb Wuxia Touch Controls Overlay -->
+        <div id="touchLayer" class="hidden absolute inset-0 pointer-events-none select-none z-10">
+          <!-- Left Virtual Joystick (Default: Left-Middle to avoid edge swipe!) -->
+          <div id="joyZone" class="pointer-events-auto absolute flex items-center justify-center" style="left: 28px; top: 50%; transform: translateY(-50%); width: 132px; height: 132px;">
+            <div id="joyBase" class="w-28 h-28 rounded-full border-2 border-amber-200/35 bg-black/30 backdrop-blur-[2px] relative flex items-center justify-center shadow-inner">
+              <div class="w-11 h-11 rounded-full border border-amber-200/20"></div>
+              <div id="joyKnob" class="w-12 h-12 rounded-full bg-teal-600/85 border-2 border-amber-200/80 shadow-lg absolute" style="transform: translate(0px, 0px)"></div>
+            </div>
+          </div>
+
+          <!-- Right Compact Arc Skill Cluster (Tight Single-Thumb Reach!) -->
+          <div id="rightCluster" class="pointer-events-none absolute" style="right: 16px; bottom: 16px; width: 205px; height: 165px; transform-origin: bottom right;">
+            <!-- Main Attack / Clash / Deflect Button (78x78) -->
+            <button id="btnAttack" class="touch-btn pointer-events-auto absolute rounded-full bg-teal-600/90 border-2 border-amber-200/85 text-white font-bold shadow-xl flex flex-col items-center justify-center" style="right: 12px; bottom: 12px; width: 78px; height: 78px;">
+              <span id="btnAttackLabel" class="text-xl leading-none">攻</span>
+              <span id="btnAttackSub" class="text-[11px] opacity-90 mt-0.5">拆招/挡镖</span>
+            </button>
+
+            <!-- Universal Dodge / 身法 (58x58, directly left of Attack) -->
+            <button id="btnDodge" class="touch-btn pointer-events-auto absolute rounded-full bg-sky-600/85 border-2 border-white/80 text-white font-bold shadow-lg flex flex-col items-center justify-center" style="right: 100px; bottom: 16px; width: 58px; height: 58px;">
+              <span class="text-sm leading-none">身法</span>
+              <span id="cdDodgeTouch" class="text-[11px] font-mono opacity-90">闪避</span>
+            </button>
+
+            <!-- Ranged / 暗器 (54x54, upper-left 45° of Attack) -->
+            <button id="btnRanged" class="touch-btn pointer-events-auto absolute rounded-full bg-rose-600/85 border-2 border-white/75 text-white font-bold shadow-lg flex flex-col items-center justify-center" style="right: 84px; bottom: 84px; width: 54px; height: 54px;">
+              <span class="text-xs leading-none">暗器</span>
+              <span id="cdRangedTouch" class="text-[11px] font-mono opacity-90">梅花镖</span>
+            </button>
+
+            <!-- Dash / 疾步轻功 (50x50, directly above Attack) -->
+            <button id="btnDash" class="touch-btn pointer-events-auto absolute rounded-full bg-stone-700/90 border border-amber-200/65 text-amber-100 font-bold shadow-md flex flex-col items-center justify-center" style="right: 18px; bottom: 102px; width: 50px; height: 50px;">
+              <span class="text-xs leading-none">疾步</span>
+            </button>
+
+            <!-- Jump / 纵跃轻功 (48x48, tucked neatly beside Dodge & Ranged) -->
+            <button id="btnJump" class="touch-btn pointer-events-auto absolute rounded-full bg-emerald-700/90 border border-amber-200/60 text-white font-bold shadow-md flex flex-col items-center justify-center" style="right: 146px; bottom: 74px; width: 48px; height: 48px;">
+              <span class="text-xs leading-none">轻功</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Start Overlay -->
+        <div id="focusOverlay" class="absolute inset-0 z-30 bg-black/65 backdrop-blur-[2px] flex flex-col items-center justify-center gap-3 text-white p-4 text-center">
+          <div class="text-lg sm:text-2xl font-bold tracking-widest text-amber-200">侠影 · 竹林论剑</div>
+          <p class="text-xs sm:text-sm text-white/85 max-w-md leading-relaxed">
+            <b>出招 = 拆招拼刀 + 劈落暗器</b>（连拆三招，双方内力震荡硬直）；<br/>
+            <b>身法闪避</b>可躲一切兵刃与暗器，极限闪避后触发金色<b>反手绝杀</b>！
+          </p>
+          <div class="flex flex-wrap items-center justify-center gap-2.5 mt-1">
+            <button id="startFullscreenBtn" class="px-5 py-2.5 rounded-lg bg-teal-600 hover:bg-teal-500 border border-amber-300/40 text-white font-bold text-sm shadow-lg transition">
+              ⛶ 横屏全屏论剑（手机推荐）
+            </button>
+            <button id="startWindowBtn" class="px-4 py-2.5 rounded-lg bg-white/15 hover:bg-white/25 border border-white/30 text-white font-medium text-sm transition">
+              窗口模式开始
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Compact Controls Guide -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-[var(--muted-foreground)]">
+      <div class="space-y-1">
+        <div class="font-bold text-[var(--foreground)]">PC 键鼠操作（360° 走位）</div>
+        <div class="flex flex-wrap gap-x-3 gap-y-1">
+          <span><span class="kbd">WASD</span> 移动</span>
+          <span><span class="kbd">Space</span> 轻功跃起</span>
+          <span><span class="kbd">Shift</span> 疾步冲刺(耗内力)</span>
+          <span><span class="kbd">J</span>/左键 出招(拆招/挡镖/反击)</span>
+          <span><span class="kbd">K</span>/<span class="kbd">L</span>/右键 身法闪避(躲一切+反击)</span>
+          <span><span class="kbd">U</span>/<span class="kbd">Q</span> 暗器</span>
+        </div>
+      </div>
+      <div class="space-y-1">
+        <div class="font-bold text-[var(--foreground)]">武侠论剑规则</div>
+        <div>
+          <b>暗器点穴控场</b>：梅花镖/飞刀命中不再秒杀，而是造成<b>短暂定身 + 迟缓</b>，方便疾步贴脸一剑封喉！<b>刀剑连拆 3 招</b>双双震荡硬直；遇重斧或危局可用<b>身法闪避</b>触发金色<b>反手绝杀</b>！
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+      const focusOverlay = document.getElementById('focusOverlay');
+      const touchLayer = document.getElementById('touchLayer');
+
+      const W = canvas.width;
+      const H = canvas.height;
+
+      // 2.5D Arena bounds (elliptical/rounded courtyard)
+      const ARENA = {
+        minX: 78,
+        maxX: W - 78,
+        minY: 112,
+        maxY: H - 56,
+      };
+
+      // --- Wuxia Ink-Wash Palette ---
+      let palette = {};
+      function updatePalette() {
+        const isLight = document.documentElement.classList.contains('light');
+        const cs = getComputedStyle(document.documentElement);
+        palette = {
+          isLight,
+          outerBg: isLight ? '#d6cdb8' : '#0c1014',
+          floorA: isLight ? '#f2ece0' : '#161d22',
+          floorB: isLight ? '#e5dcc9' : '#1d262b',
+          tileLine: isLight ? 'rgba(90,80,65,0.13)' : 'rgba(148,163,184,0.09)',
+          borderStone: isLight ? '#8f7d65' : '#35424a',
+          ringCenter: isLight ? 'rgba(60,75,70,0.16)' : 'rgba(45,212,191,0.12)',
+          bambooLeaf: isLight ? 'rgba(34,115,82,0.52)' : 'rgba(52,211,153,0.34)',
+          text: cs.getPropertyValue('--foreground').trim() || (isLight ? '#18181b' : '#f4f4f5'),
+          muted: cs.getPropertyValue('--muted-foreground').trim() || (isLight ? '#52525b' : '#a1a1aa'),
+          p1: '#0d9488',     // 青衫侠客
+          p1Dark: '#115e59',
+          ai: '#e11d48',     // 绯衣宿敌
+          aiDark: '#9f1239',
+          gold: '#f59e0b',
+          cyan: '#38bdf8',
+          white: '#f8fafc',
+        };
+      }
+      updatePalette();
+      window.addEventListener('themechange', updatePalette);
+
+      // --- Procedural Audio ---
+      let audioCtx = null;
+      let soundEnabled = true;
+      function ensureAudio() {
+        if (!soundEnabled) return null;
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+        return audioCtx;
+      }
+
+      function vibrate(pattern) {
+        if (navigator.vibrate) {
+          try { navigator.vibrate(pattern); } catch (_) {}
+        }
+      }
+
+      function playSfx(type) {
+        const ac = ensureAudio();
+        if (!ac) return;
+        const now = ac.currentTime;
+        const makeOsc = (oscType, f1, f2, dur, vol) => {
+          const o = ac.createOscillator();
+          const g = ac.createGain();
+          o.type = oscType;
+          o.frequency.setValueAtTime(f1, now);
+          o.frequency.exponentialRampToValueAtTime(f2, now + dur);
+          g.gain.setValueAtTime(vol, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          o.connect(g).connect(ac.destination);
+          o.start(now);
+          o.stop(now + dur + 0.01);
+        };
+        if (type === 'katana') makeOsc('triangle', 420, 110, 0.13, 0.14);
+        else if (type === 'sword') makeOsc('sine', 680, 220, 0.09, 0.12);
+        else if (type === 'axe') makeOsc('sawtooth', 165, 42, 0.24, 0.16);
+        else if (type === 'perfect_parry') {
+          makeOsc('triangle', 880, 840, 0.48, 0.18);
+          makeOsc('sine', 1320, 1280, 0.42, 0.11);
+          makeOsc('sine', 2093, 2040, 0.35, 0.07);
+        } else if (type === 'block') makeOsc('square', 440, 170, 0.09, 0.11);
+        else if (type === 'dodge') makeOsc('sine', 520, 980, 0.11, 0.1);
+        else if (type === 'dash') makeOsc('triangle', 260, 120, 0.09, 0.08);
+        else if (type === 'throw') makeOsc('sine', 960, 320, 0.08, 0.09);
+        else if (type === 'jump') makeOsc('sine', 240, 480, 0.09, 0.08);
+        else if (type === 'kill') {
+          makeOsc('sawtooth', 240, 34, 0.36, 0.22);
+          makeOsc('triangle', 520, 90, 0.22, 0.14);
+        }
+      }
+
+      // --- Weapons (Wuxia Blade / Jian / Axe + Hidden Weapons) ---
+      const MELEE_WEAPONS = {
+        katana: {
+          id: 'katana',
+          name: '雁翎刀',
+          shape: 'arc',
+          startup: 0.17,
+          active: 0.12,
+          recovery: 0.22,
+          range: 92,
+          arcHalf: 1.15,
+          lunge: 280,
+          guardBreak: false,
+          sfx: 'katana',
+        },
+        sword: {
+          id: 'sword',
+          name: '青霜剑',
+          shape: 'line',
+          startup: 0.11,
+          active: 0.10,
+          recovery: 0.17,
+          range: 112,
+          lineWidth: 28,
+          lunge: 240,
+          guardBreak: false,
+          sfx: 'sword',
+        },
+        axe: {
+          id: 'axe',
+          name: '宣花双斧',
+          shape: 'arc',
+          startup: 0.26,
+          active: 0.15,
+          recovery: 0.30,
+          range: 108,
+          arcHalf: 2.1,
+          lunge: 210,
+          guardBreak: true,
+          sfx: 'axe',
+        },
+      };
+
+      const RANGED_WEAPONS = {
+        shuriken: { id: 'shuriken', name: '梅花镖', cooldown: 1.35, speed: 560, count: 1, spread: 0, radius: 9 },
+        kunai: { id: 'kunai', name: '柳叶飞刀', cooldown: 2.2, speed: 620, count: 2, spread: 0.15, radius: 8 },
+      };
+
+      // --- Ambient Cherry Blossoms ---
+      const petals = Array.from({ length: 18 }, () => ({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        vx: -18 - Math.random() * 22,
+        vy: 14 + Math.random() * 18,
+        size: 3 + Math.random() * 3,
+        rot: Math.random() * Math.PI * 2,
+      }));
+
+      // --- Game State ---
+      let started = false;
+      let aiMode = 'normal';
+      let touchEnabled = ('ontouchstart' in window) || navigator.maxTouchPoints > 0 || window.innerWidth < 768;
+      let roundNum = 1;
+      let score = { p1: 0, ai: 0 };
+      let hitstop = 0;
+      let screenShake = 0;
+      let roundEndTimer = 0;
+      let roundBanner = '';
+      let clashCount = 0;
+      let clashResetTimer = 0;
+      let roundTime = 0;
+      let zoneActive = false;
+      let zoneRx = 420;
+      let zoneRy = 215;
+      let killFlashTimer = 0;
+      let killSlashLine = null;
+      let groundCracks = [];
+      let projectiles = [];
+      let particles = [];
+      let shockwaves = [];
+      let floats = [];
+      let afterimages = [];
+      let slashTrails = [];
+
+      const ZONE_CX = W / 2;
+      const ZONE_CY = (ARENA.minY + ARENA.maxY) / 2;
+      const ZONE_START_TIME = 15; // Sword formation starts shrinking at 15s
+
+      const keys = {};
+      const justPressed = {};
+      const joyState = { active: false, id: null, dx: 0, dy: 0 };
+
+      function createFighter(isPlayer, x, y, angle, meleeId, rangedId) {
+        return {
+          isPlayer,
+          x, y,
+          z: 0, // Height above ground for Jump!
+          vx: 0, vy: 0, vz: 0,
+          radius: 19,
+          angle, // Facing angle in radians (360 deg)
+          alive: true,
+
+          // Resources (3 HP + Stamina)
+          hp: 3,
+          maxHp: 3,
+          hurtInvuln: 0,
+          stamina: 100,
+          maxStamina: 100,
+          staminaRegenDelay: 0,
+
+          // Weapons
+          meleeId,
+          rangedId,
+
+          // State: 'idle' | 'dash' | 'attack' | 'dodge' | 'stunned' | 'dead'
+          state: 'idle',
+          stateTimer: 0,
+          stateDuration: 0,
+          attackHitDone: false,
+          isCounterAttack: false,
+          attackStep: 0,
+          counterWindow: 0,
+          dodgeTriggered: false,
+          walkPhase: 0,
+          landSquash: 0,
+          zoneTick: 0,
+          ribbon: Array.from({ length: 4 }, () => ({ x, y: y - 34 })),
+
+          // Cooldowns & Control Debuffs
+          dodgeCd: 0,
+          rangedCd: 0,
+          dashCd: 0,
+          rootTimer: 0,
+          slowTimer: 0,
+
+          // AI
+          aiThinkTimer: 0.35,
+          aiStep: 0,
+          aiStrafeDir: 1,
+        };
+      }
+
+      let p1 = createFighter(true, 250, 310, 0, 'katana', 'shuriken');
+      let ai = createFighter(false, 710, 310, Math.PI, 'katana', 'shuriken');
+
+      function resetRound(fullReset = false) {
+        if (fullReset) {
+          roundNum = 1;
+          score = { p1: 0, ai: 0 };
+        }
+        const aiWeapons = ['katana', 'sword', 'axe'];
+        const aiMelee = aiMode === 'train' ? 'axe' : aiWeapons[(roundNum - 1) % aiWeapons.length];
+        const aiRanged = aiMode === 'master' ? 'kunai' : 'shuriken';
+
+        p1 = createFighter(true, 250, 310, 0, p1.meleeId, p1.rangedId);
+        ai = createFighter(false, 710, 310, Math.PI, aiMelee, aiRanged);
+        projectiles = [];
+        particles = [];
+        shockwaves = [];
+        floats = [];
+        afterimages = [];
+        slashTrails = [];
+        groundCracks = [];
+        hitstop = 0;
+        screenShake = 0;
+        roundEndTimer = 0;
+        clashCount = 0;
+        clashResetTimer = 0;
+        roundTime = 0;
+        zoneActive = false;
+        zoneRx = 420;
+        zoneRy = 215;
+        killFlashTimer = 0;
+        killSlashLine = null;
+        roundBanner = `第 ${roundNum} 回合 · 论剑!`;
+        setTimeout(() => { if (roundBanner.startsWith('第 ')) roundBanner = ''; }, 900);
+        updateHudText();
+      }
+
+      // --- Effects Helpers ---
+      function spawnParticles(x, y, z, color, count, speed = 220, size = 3.5) {
+        for (let i = 0; i < count; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = (0.3 + Math.random() * 0.7) * speed;
+          particles.push({
+            x, y, z,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd * 0.65,
+            vz: 80 + Math.random() * 180,
+            life: 0.25 + Math.random() * 0.3,
+            maxLife: 0.55,
+            color,
+            size: size * (0.6 + Math.random() * 0.7),
+          });
+        }
+      }
+
+      function spawnShockwave(x, y, maxR, color, lineWidth = 4) {
+        shockwaves.push({ x, y, r: 10, maxR, color, lineWidth, life: 0.28, maxLife: 0.28 });
+      }
+
+      function spawnFloat(x, y, z, text, color) {
+        floats.push({ x, y: y - z - 44, text, color, life: 0.95, maxLife: 0.95 });
+      }
+
+      function spawnAfterimage(f, color) {
+        afterimages.push({ x: f.x, y: f.y, z: f.z, angle: f.angle, color, life: 0.22, maxLife: 0.22 });
+      }
+
+      function consumeStamina(f, amount) {
+        if (f.stamina < amount) {
+          spawnFloat(f.x, f.y, f.z, '内力不足', palette.muted);
+          return false;
+        }
+        f.stamina -= amount;
+        f.staminaRegenDelay = 0.52;
+        return true;
+      }
+
+      function angleDiff(a, b) {
+        let d = a - b;
+        while (d > Math.PI) d -= Math.PI * 2;
+        while (d < -Math.PI) d += Math.PI * 2;
+        return d;
+      }
+
+      // --- Actions ---
+      function tryJump(f) {
+        if (f.state === 'stunned' || f.state === 'dead' || f.state === 'attack' || f.rootTimer > 0) return;
+        if (f.z <= 1) {
+          f.vz = 470;
+          playSfx('jump');
+          spawnShockwave(f.x, f.y, 26, palette.muted, 2);
+        }
+      }
+
+      function tryDash(f, dirAngle) {
+        if (f.state !== 'idle' || f.dashCd > 0) return;
+        if (f.rootTimer > 0) {
+          spawnFloat(f.x, f.y, f.z, '定身中!', '#c084fc');
+          return;
+        }
+        if (!consumeStamina(f, 22)) return;
+        f.angle = dirAngle !== undefined ? dirAngle : f.angle;
+        f.state = 'dash';
+        f.stateTimer = 0;
+        f.stateDuration = 0.15;
+        f.dashCd = 0.26;
+        const spdMult = f.slowTimer > 0 ? 0.65 : 1;
+        f.vx = Math.cos(f.angle) * 620 * spdMult;
+        f.vy = Math.sin(f.angle) * 460 * spdMult;
+        playSfx('dash');
+        spawnAfterimage(f, f.isPlayer ? palette.p1 : palette.ai);
+      }
+
+      function tryDodge(f, dirAngle) {
+        // Universal Dodge: evades ALL attacks (melee & ranged)!
+        // Evading an active attack triggers Perfect Dodge -> unlocks Golden Counter Slash!
+        if (f.state === 'stunned' || f.state === 'dead' || f.state === 'attack' || f.dodgeCd > 0) return;
+        f.angle = dirAngle !== undefined ? dirAngle : f.angle;
+        f.state = 'dodge';
+        f.stateTimer = 0;
+        f.stateDuration = 0.30;
+        f.dodgeCd = 1.65;
+        f.dodgeTriggered = false;
+        f.vx = Math.cos(f.angle) * 410;
+        f.vy = Math.sin(f.angle) * 310;
+        playSfx('dodge');
+        spawnParticles(f.x, f.y, f.z + 18, palette.cyan, 10, 140, 3);
+      }
+
+      function tryAttack(f, opponent) {
+        if (f.state === 'stunned' || f.state === 'dead' || f.state === 'attack') return;
+        const wpn = MELEE_WEAPONS[f.meleeId];
+        const isCounter = f.counterWindow > 0;
+
+        // Honor of Kings style smart target lock-on within generous range
+        const dist = Math.hypot(opponent.x - f.x, opponent.y - f.y);
+        if (opponent.alive && dist < 250) {
+          f.angle = Math.atan2(opponent.y - f.y, opponent.x - f.x);
+        }
+
+        f.state = 'attack';
+        f.stateTimer = 0;
+        f.isCounterAttack = isCounter;
+        f.attackStep = isCounter ? 0 : (f.attackStep + 1) % 3;
+        f.counterWindow = 0;
+        f.stateDuration = isCounter ? (0.05 + 0.13 + 0.16) : (wpn.startup + wpn.active + wpn.recovery);
+        f.attackHitDone = false;
+
+        const lungeSpd = isCounter ? 520 : wpn.lunge;
+        f.vx = Math.cos(f.angle) * lungeSpd;
+        f.vy = Math.sin(f.angle) * lungeSpd * 0.78;
+
+        if (isCounter) {
+          spawnFloat(f.x, f.y, f.z, '闪避反击斩!', palette.gold);
+          spawnAfterimage(f, palette.gold);
+        }
+        playSfx(wpn.sfx);
+      }
+
+      function tryThrow(f, opponent) {
+        if (f.state === 'stunned' || f.state === 'dead' || f.state === 'attack' || f.rangedCd > 0) return;
+        const r = RANGED_WEAPONS[f.rangedId];
+        f.rangedCd = r.cooldown;
+
+        if (opponent.alive) {
+          f.angle = Math.atan2(opponent.y - f.y, opponent.x - f.x);
+        }
+        playSfx('throw');
+
+        for (let i = 0; i < r.count; i++) {
+          const offset = r.count === 1 ? 0 : (i === 0 ? -r.spread : r.spread);
+          const ang = f.angle + offset;
+          projectiles.push({
+            owner: f,
+            type: r.id,
+            x: f.x + Math.cos(ang) * 22,
+            y: f.y + Math.sin(ang) * 16,
+            z: 22,
+            vx: Math.cos(ang) * r.speed,
+            vy: Math.sin(ang) * r.speed * 0.82,
+            radius: r.radius,
+            rot: 0,
+            life: 2.2,
+          });
+        }
+      }
+
+      function killFighter(victim, killer, reason) {
+        if (!victim.alive) return;
+        victim.alive = false;
+        victim.state = 'dead';
+        const kbAng = Math.atan2(victim.y - killer.y, victim.x - killer.x);
+        victim.vx = Math.cos(kbAng) * 320;
+        victim.vy = Math.sin(kbAng) * 240;
+        victim.vz = 210;
+        hitstop = 0.24; // Dramatic ink-wash freeze!
+        killFlashTimer = 0.26;
+        killSlashLine = {
+          x: victim.x,
+          y: victim.y - victim.z - 24,
+          angle: killer === victim ? -0.55 : (Math.atan2(victim.y - killer.y, victim.x - killer.x) - 0.35),
+        };
+        screenShake = 14;
+        playSfx('kill');
+        vibrate([35, 30, 60]);
+        spawnParticles(victim.x, victim.y, victim.z + 20, '#0f172a', 18, 300, 4.5); // Ink splatter
+        spawnParticles(victim.x, victim.y, victim.z + 20, '#e11d48', 16, 350, 4);
+        spawnShockwave(victim.x, victim.y, 92, '#e11d48', 4.5);
+        spawnFloat(victim.x, victim.y, victim.z + 10, reason || '一剑封喉!', palette.ai);
+
+        if (killer.isPlayer) score.p1++;
+        else score.ai++;
+
+        roundEndTimer = 1.5;
+        roundBanner = killer.isPlayer ? '胜 · 一剑封喉!' : '败 · 饮恨江湖';
+        updateHudText();
+      }
+
+      // --- Perfect Dodge Trigger (No CD on Success + Unlocks Golden Counter Slash!) ---
+      function triggerPerfectDodge(dodger) {
+        if (dodger.dodgeTriggered) return;
+        dodger.dodgeTriggered = true;
+        dodger.counterWindow = 0.95;
+        dodger.stamina = Math.min(dodger.maxStamina, dodger.stamina + 40);
+        dodger.dodgeCd = 0; // Perfect dodge resets CD completely!
+        hitstop = 0.12;
+        screenShake = 6;
+        playSfx('perfect_parry');
+        vibrate([20, 15, 35]);
+        spawnParticles(dodger.x, dodger.y, dodger.z + 22, palette.cyan, 18, 260, 3.8);
+        spawnShockwave(dodger.x, dodger.y, 68, palette.cyan, 4);
+        spawnFloat(dodger.x, dodger.y, dodger.z + 12, '身法绝妙! 刷新CD · 反手绝杀', palette.gold);
+      }
+
+      // --- Weapon Clash (拆招: 3 consecutive clashes -> Mutual Stun!) ---
+      function resolveClash(a, b) {
+        clashCount++;
+        clashResetTimer = 2.8;
+
+        const mx = (a.x + b.x) / 2;
+        const my = (a.y + b.y) / 2;
+        const pushAng = Math.atan2(b.y - a.y, b.x - a.x);
+
+        a.attackHitDone = true;
+        b.attackHitDone = true;
+
+        if (clashCount >= 3) {
+          clashCount = 0;
+          clashResetTimer = 0;
+          hitstop = 0.18;
+          screenShake = 13;
+          playSfx('perfect_parry');
+          vibrate([30, 25, 50]);
+
+          [a, b].forEach((f, idx) => {
+            const dir = idx === 0 ? -1 : 1;
+            f.state = 'stunned';
+            f.stateTimer = 0;
+            f.stateDuration = 0.95;
+            f.isCounterAttack = false;
+            f.vx = Math.cos(pushAng) * 320 * dir;
+            f.vy = Math.sin(pushAng) * 240 * dir;
+          });
+
+          spawnParticles(mx, my, 24, palette.gold, 28, 360, 4.5);
+          spawnShockwave(mx, my, 96, palette.gold, 5);
+          spawnFloat(mx, my, 36, '三招相搏 · 内力震荡!', palette.gold);
+        } else {
+          hitstop = 0.09;
+          screenShake = 6;
+          playSfx('block');
+          vibrate(18);
+
+          [a, b].forEach((f, idx) => {
+            const dir = idx === 0 ? -1 : 1;
+            f.state = 'idle';
+            f.stateTimer = 0;
+            f.isCounterAttack = false;
+            f.vx = Math.cos(pushAng) * 220 * dir;
+            f.vy = Math.sin(pushAng) * 165 * dir;
+          });
+
+          spawnParticles(mx, my, 24, palette.white, 16, 260, 3.5);
+          spawnParticles(mx, my, 24, palette.gold, 10, 220, 3);
+          spawnShockwave(mx, my, 52, palette.white, 3);
+          spawnFloat(mx, my, 30, `拆招 ${clashCount}/3!`, palette.gold);
+        }
+      }
+
+      // --- Melee Hit Detection (2.5D Sector & Line) ---
+      function checkMeleeHit(attacker, defender) {
+        if (!defender.alive) return false;
+        if (defender.z > 48 && attacker.meleeId !== 'axe' && !attacker.isCounterAttack) return false;
+
+        const wpn = MELEE_WEAPONS[attacker.meleeId];
+        const range = attacker.isCounterAttack ? wpn.range + 30 : wpn.range;
+        const dx = defender.x - attacker.x;
+        const dy = (defender.y - attacker.y) / 0.78;
+        const dist = Math.hypot(dx, dy);
+
+        if (dist > range + defender.radius) return false;
+
+        const angToDef = Math.atan2(defender.y - attacker.y, defender.x - attacker.x);
+        const diff = Math.abs(angleDiff(angToDef, attacker.angle));
+
+        if (wpn.shape === 'line') {
+          const perp = Math.abs(Math.sin(angleDiff(angToDef, attacker.angle))) * dist;
+          const forward = Math.cos(angleDiff(angToDef, attacker.angle)) * dist;
+          return forward >= -10 && forward <= range + defender.radius && perp <= wpn.lineWidth + defender.radius * 0.5;
+        } else {
+          return diff <= wpn.arcHalf;
+        }
+      }
+
+      function resolveMeleeHit(attacker, defender) {
+        // 1. Universal Dodge evades melee & triggers Perfect Dodge Counter!
+        if (defender.state === 'dodge') {
+          triggerPerfectDodge(defender);
+          return;
+        }
+
+        // 2. Simultaneous Attack -> Weapon Clash (拼刀)!
+        if (defender.state === 'attack') {
+          const defWpn = MELEE_WEAPONS[defender.meleeId];
+          const defStartup = defender.isCounterAttack ? 0.05 : defWpn.startup;
+          const defActive = defender.isCounterAttack ? 0.13 : defWpn.active;
+          // Generous clash window so reacting with Attack feels like 振刀!
+          if (defender.stateTimer >= defStartup * 0.35 && defender.stateTimer <= defStartup + defActive + 0.05) {
+            resolveClash(attacker, defender);
+            return;
+          }
+        }
+
+        // 3. Direct Hit -> 2 HP damage (3 HP lethal on Golden Counter!)
+        const dmg = attacker.isCounterAttack ? 3 : 2;
+        const reason = attacker.isCounterAttack ? '反手绝杀!' : '重创 -2血!';
+        damageFighter(defender, attacker, dmg, reason, false);
+      }
+
+      function damageFighter(victim, killer, dmg, reason, isControlHit) {
+        if (!victim.alive || victim.hurtInvuln > 0) return;
+        victim.hp = Math.max(0, victim.hp - dmg);
+        if (victim.hp <= 0) {
+          killFighter(victim, killer, isControlHit ? '暗器绝杀!' : (reason || '一剑封喉!'));
+          return;
+        }
+        victim.hurtInvuln = 0.30;
+        const kbAng = Math.atan2(victim.y - killer.y, victim.x - killer.x);
+        const kb = isControlHit ? 85 : 230;
+        victim.vx = Math.cos(kbAng) * kb;
+        victim.vy = Math.sin(kbAng) * kb * 0.78;
+        hitstop = isControlHit ? 0.05 : 0.09;
+        screenShake = Math.max(screenShake, isControlHit ? 5 : 8);
+        playSfx('block');
+        vibrate(isControlHit ? 22 : 30);
+        spawnParticles(victim.x, victim.y, victim.z + 20, isControlHit ? '#c084fc' : '#f43f5e', isControlHit ? 14 : 20, 260, 3.6);
+        spawnShockwave(victim.x, victim.y, isControlHit ? 46 : 62, isControlHit ? '#c084fc' : '#f43f5e', 3);
+        spawnFloat(victim.x, victim.y, victim.z + 12, reason, isControlHit ? '#c084fc' : '#fb7185');
+        updateHudBars();
+      }
+
+      // --- Fighter Update ---
+      function updateFighter(f, dt, opponent) {
+        if (f.dodgeCd > 0) f.dodgeCd = Math.max(0, f.dodgeCd - dt);
+        if (f.rangedCd > 0) f.rangedCd = Math.max(0, f.rangedCd - dt);
+        if (f.dashCd > 0) f.dashCd = Math.max(0, f.dashCd - dt);
+        if (f.counterWindow > 0) f.counterWindow = Math.max(0, f.counterWindow - dt);
+        if (f.rootTimer > 0) f.rootTimer = Math.max(0, f.rootTimer - dt);
+        if (f.slowTimer > 0) f.slowTimer = Math.max(0, f.slowTimer - dt);
+        if (f.hurtInvuln > 0) f.hurtInvuln = Math.max(0, f.hurtInvuln - dt);
+
+        if (f.staminaRegenDelay > 0) f.staminaRegenDelay -= dt;
+        else if (f.state !== 'dash') {
+          f.stamina = Math.min(f.maxStamina, f.stamina + 34 * dt);
+        }
+
+        if (f.state !== 'idle' && f.state !== 'dead') {
+          f.stateTimer += dt;
+
+          if ((f.state === 'dash' || f.state === 'dodge') && Math.random() < 0.5) {
+            spawnAfterimage(f, f.state === 'dodge' ? palette.cyan : (f.isPlayer ? palette.p1 : palette.ai));
+          }
+
+          if (f.state === 'attack') {
+            const wpn = MELEE_WEAPONS[f.meleeId];
+            const startup = f.isCounterAttack ? 0.05 : wpn.startup;
+            const active = f.isCounterAttack ? 0.13 : wpn.active;
+
+            if (f.stateTimer >= startup && f.stateTimer <= startup + active) {
+              if (!f.trailSpawned) {
+                f.trailSpawned = true;
+                slashTrails.push({
+                  x: f.x, y: f.y, z: f.z + 24,
+                  angle: f.angle,
+                  meleeId: f.meleeId,
+                  comboStep: f.attackStep,
+                  range: f.isCounterAttack ? wpn.range + 30 : wpn.range,
+                  arcHalf: wpn.arcHalf || 0.25,
+                  color: f.isCounterAttack ? palette.gold : (f.meleeId === 'axe' ? '#fb7185' : (f.isPlayer ? '#14b8a6' : '#fb7185')),
+                  life: 0.24,
+                  maxLife: 0.24,
+                });
+                // Weapon-specific martial VFX particles!
+                const fxX = f.x + Math.cos(f.angle) * 36;
+                const fxY = f.y + Math.sin(f.angle) * 26;
+                if (f.meleeId === 'sword') {
+                  spawnParticles(fxX, fxY, f.z + 24, '#67e8f9', 10, 220, 2.6);
+                  spawnParticles(fxX, fxY, f.z + 24, '#ffffff', 6, 260, 2.0);
+                } else if (f.meleeId === 'axe') {
+                  spawnParticles(fxX, fxY, f.z + 22, '#f43f5e', 12, 240, 3.2);
+                  spawnParticles(fxX, fxY, f.z + 22, '#fbbf24', 10, 210, 2.6);
+                  const cx = f.x + Math.cos(f.angle) * 42;
+                  const cy = f.y + Math.sin(f.angle) * 32;
+                  spawnShockwave(cx, cy, 98, '#fb7185', 3.5);
+                  groundCracks.push({ x: cx, y: cy, angle: f.angle, life: 2.2, maxLife: 2.2 });
+                  screenShake = Math.max(screenShake, 6);
+                } else {
+                  spawnParticles(fxX, fxY, f.z + 22, '#0f172a', 10, 210, 3.2);
+                  spawnParticles(fxX, fxY, f.z + 22, f.isCounterAttack ? palette.gold : '#2dd4bf', 8, 220, 2.4);
+                }
+              }
+
+              if (!f.attackHitDone && checkMeleeHit(f, opponent)) {
+                f.attackHitDone = true;
+                resolveMeleeHit(f, opponent);
+              }
+            }
+
+            f.vx *= Math.pow(0.03, dt);
+            f.vy *= Math.pow(0.03, dt);
+          }
+
+          if (f.stateTimer >= f.stateDuration) {
+            f.state = 'idle';
+            f.stateTimer = 0;
+            f.isCounterAttack = false;
+            f.trailSpawned = false;
+            f.dodgeTriggered = false;
+          }
+        } else {
+          f.trailSpawned = false;
+        }
+
+        // Friction
+        if (f.state === 'idle' || f.state === 'stunned' || f.state === 'dead') {
+          f.vx *= Math.pow(0.001, dt);
+          f.vy *= Math.pow(0.001, dt);
+        }
+
+        // Walk cycle animation & landing squash decay
+        const spd = Math.hypot(f.vx, f.vy);
+        if (spd > 30 && f.z <= 1) f.walkPhase += dt * 15;
+        if (f.landSquash > 0) f.landSquash = Math.max(0, f.landSquash - dt * 1.4);
+
+        // Position & Z-axis gravity
+        const wasAirborne = f.z > 4;
+        f.x += f.vx * dt;
+        f.y += f.vy * dt;
+        if (f.z > 0 || f.vz !== 0) {
+          f.vz -= 1450 * dt;
+          f.z += f.vz * dt;
+          if (f.z <= 0) {
+            f.z = 0;
+            f.vz = 0;
+            if (wasAirborne) {
+              f.landSquash = 0.22;
+              spawnShockwave(f.x, f.y, 30, palette.muted, 2);
+              spawnParticles(f.x, f.y, 2, palette.muted, 6, 95, 2.2);
+            }
+          }
+        }
+
+        // Arena clamping
+        f.x = Math.max(ARENA.minX, Math.min(ARENA.maxX, f.x));
+        f.y = Math.max(ARENA.minY, Math.min(ARENA.maxY, f.y));
+
+        // Update 4-node flowing silk ribbon physics
+        if (f.ribbon && f.ribbon.length > 0) {
+          const facingX = Math.cos(f.angle) >= 0 ? 1 : -1;
+          f.ribbon[0].x = f.x - facingX * 6;
+          f.ribbon[0].y = f.y - f.z - 34;
+          const windX = -facingX * 8 + Math.sin(performance.now() * 0.009 + (f.isPlayer ? 0 : 2)) * 4;
+          for (let i = 1; i < f.ribbon.length; i++) {
+            const prev = f.ribbon[i - 1];
+            const cur = f.ribbon[i];
+            const tx = prev.x + windX * 0.7;
+            const ty = prev.y + 5.5;
+            const follow = Math.min(1, dt * 19);
+            cur.x += (tx - cur.x) * follow;
+            cur.y += (ty - cur.y) * follow;
+            // Enforce max segment length
+            const dx = cur.x - prev.x;
+            const dy = cur.y - prev.y;
+            const d = Math.hypot(dx, dy);
+            const maxSeg = 8.5;
+            if (d > maxSeg) {
+              cur.x = prev.x + (dx / d) * maxSeg;
+              cur.y = prev.y + (dy / d) * maxSeg;
+            }
+          }
+        }
+
+        // Shrinking Sword-Formation Zone Damage (outside ellipse)
+        if (zoneActive && f.alive) {
+          const nx = (f.x - ZONE_CX) / zoneRx;
+          const ny = (f.y - ZONE_CY) / zoneRy;
+          if (nx * nx + ny * ny > 1.0) {
+            f.zoneTick += dt;
+            if (f.zoneTick >= 1.15) {
+              f.zoneTick = 0;
+              damageFighter(f, opponent, 1, '剑阵灼伤 -1血!', false);
+            }
+          } else {
+            f.zoneTick = Math.max(0, f.zoneTick - dt * 0.6);
+          }
+        }
+      }
+
+      // --- Player Input (Keyboard + Virtual Joystick) ---
+      function handlePlayerInput() {
+        if (!p1.alive) return;
+        let mx = 0, my = 0;
+        if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
+        if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+        if (keys['KeyW'] || keys['ArrowUp']) my -= 1;
+        if (keys['KeyS'] || keys['ArrowDown']) my += 1;
+
+        if (joyState.active && (Math.abs(joyState.dx) > 0.1 || Math.abs(joyState.dy) > 0.1)) {
+          mx = joyState.dx;
+          my = joyState.dy;
+        }
+
+        const mag = Math.hypot(mx, my);
+        let moveAngle = p1.angle;
+        if (mag > 0.05) {
+          const nx = mx / Math.max(1, mag);
+          const ny = my / Math.max(1, mag);
+          moveAngle = Math.atan2(ny, nx);
+          if (p1.state === 'idle') {
+            p1.angle = moveAngle;
+            if (p1.rootTimer <= 0) {
+              const slowMult = p1.slowTimer > 0 ? 0.48 : 1;
+              p1.vx = nx * 270 * slowMult;
+              p1.vy = ny * 215 * slowMult;
+            }
+          }
+        }
+
+        if (justPressed['Space']) tryJump(p1);
+        if (justPressed['ShiftLeft'] || justPressed['ShiftRight']) tryDash(p1, mag > 0.1 ? moveAngle : p1.angle);
+        if (justPressed['KeyK'] || justPressed['KeyL'] || justPressed['KeyE'] || justPressed['MouseRight']) {
+          tryDodge(p1, mag > 0.1 ? moveAngle : p1.angle);
+        }
+        if (justPressed['KeyJ'] || justPressed['MouseLeft']) tryAttack(p1, ai);
+        if (justPressed['KeyU'] || justPressed['KeyQ']) tryThrow(p1, ai);
+
+        if (justPressed['Digit1']) setMelee('katana');
+        if (justPressed['Digit2']) setMelee('sword');
+        if (justPressed['Digit3']) setMelee('axe');
+        if (justPressed['Digit4']) setRanged('shuriken');
+        if (justPressed['Digit5']) setRanged('kunai');
+      }
+
+      // --- AI Brain (2.5D Clash + Deflect + Dodge Counter + Zone Awareness) ---
+      function updateAI(dt) {
+        if (!ai.alive || !p1.alive) return;
+        const dx = p1.x - ai.x;
+        const dy = p1.y - ai.y;
+        const dist = Math.hypot(dx, dy);
+        const angToP1 = Math.atan2(dy, dx);
+
+        if (ai.state === 'idle') ai.angle = angToP1;
+
+        // If outside or very close to the shrinking sword-formation edge, move inward!
+        if (zoneActive && ai.state === 'idle' && ai.rootTimer <= 0) {
+          const znx = (ai.x - ZONE_CX) / (zoneRx * 0.88);
+          const zny = (ai.y - ZONE_CY) / (zoneRy * 0.88);
+          if (znx * znx + zny * zny > 1.0) {
+            const toCenter = Math.atan2(ZONE_CY - ai.y, ZONE_CX - ai.x);
+            const slowMult = ai.slowTimer > 0 ? 0.48 : 1;
+            ai.vx = Math.cos(toCenter) * 230 * slowMult;
+            ai.vy = Math.sin(toCenter) * 185 * slowMult;
+            return;
+          }
+        }
+
+        // React to incoming projectile: Slash-Deflect, Dodge, or Jump!
+        const threatProj = projectiles.find(
+          (pr) => pr.owner === p1 && Math.hypot(pr.x - ai.x, pr.y - ai.y) < 125
+        );
+        if (threatProj && ai.state === 'idle') {
+          const chance = aiMode === 'master' ? 0.9 : (aiMode === 'normal' ? 0.55 : 0.12);
+          if (Math.random() < chance) {
+            const roll = Math.random();
+            if (roll < 0.45) {
+              tryAttack(ai, p1); // Slash down the shuriken!
+              return;
+            } else if (ai.dodgeCd <= 0 && roll < 0.8) {
+              tryDodge(ai, angToP1 + Math.PI / 2 * ai.aiStrafeDir);
+              return;
+            } else if (ai.z <= 1) {
+              tryJump(ai);
+              return;
+            }
+          }
+        }
+
+        // React to player melee startup: Clash (Attack) or Perfect Dodge!
+        if (p1.state === 'attack' && dist < 120 && ai.state === 'idle') {
+          const reactChance = aiMode === 'master' ? 0.72 : (aiMode === 'normal' ? 0.34 : 0.08);
+          if (p1.stateTimer > 0.04 && Math.random() < reactChance * dt * 10) {
+            if (ai.dodgeCd <= 0 && (p1.meleeId === 'axe' || Math.random() < 0.45)) {
+              tryDodge(ai, angToP1 + Math.PI / 2 * ai.aiStrafeDir);
+            } else {
+              tryAttack(ai, p1); // Clash!
+            }
+            return;
+          }
+        }
+
+        // Counter immediately if AI landed Perfect Dodge
+        if (ai.counterWindow > 0 && ai.state === 'idle' && dist < 150) {
+          tryAttack(ai, p1);
+          return;
+        }
+
+        ai.aiThinkTimer -= dt;
+        if (ai.aiThinkTimer > 0) {
+          if (ai.state === 'idle' && aiMode !== 'train' && ai.rootTimer <= 0) {
+            const slowMult = ai.slowTimer > 0 ? 0.48 : 1;
+            const desired = ai.meleeId === 'axe' ? 92 : 76;
+            if (dist > desired + 14) {
+              const spd = (aiMode === 'master' ? 235 : 190) * slowMult;
+              ai.vx = Math.cos(angToP1) * spd;
+              ai.vy = Math.sin(angToP1) * spd * 0.78;
+            } else if (dist < desired - 22) {
+              ai.vx = -Math.cos(angToP1) * 140 * slowMult;
+              ai.vy = -Math.sin(angToP1) * 110 * slowMult;
+            } else {
+              const strafe = angToP1 + (Math.PI / 2) * ai.aiStrafeDir;
+              ai.vx = Math.cos(strafe) * 130 * slowMult;
+              ai.vy = Math.sin(strafe) * 100 * slowMult;
+            }
+          }
+          return;
+        }
+
+        if (Math.random() < 0.35) ai.aiStrafeDir *= -1;
+
+        if (aiMode === 'train') {
+          ai.aiThinkTimer = 1.25;
+          ai.aiStep = (ai.aiStep + 1) % 3;
+          if (ai.aiStep === 0 && ai.rangedCd <= 0) {
+            tryThrow(ai, p1);
+          } else if (dist > 105) {
+            tryDash(ai, angToP1);
+          } else {
+            tryAttack(ai, p1);
+          }
+          return;
+        }
+
+        ai.aiThinkTimer = aiMode === 'master' ? 0.24 : 0.44;
+        if (dist < 105) {
+          if (p1.state === 'stunned' || p1.rootTimer > 0 || Math.random() < (aiMode === 'master' ? 0.76 : 0.54)) {
+            tryAttack(ai, p1);
+          } else if (ai.dashCd <= 0 && Math.random() < 0.28) {
+            tryDash(ai, angToP1 + Math.PI);
+          }
+        } else if (p1.rootTimer > 0 && ai.dashCd <= 0 && ai.stamina > 30) {
+          // Capitalize on rooted opponent!
+          tryDash(ai, angToP1);
+        } else if (dist > 175 && ai.rangedCd <= 0 && Math.random() < (aiMode === 'master' ? 0.65 : 0.4)) {
+          tryThrow(ai, p1);
+        } else if (dist > 130 && ai.dashCd <= 0 && ai.stamina > 50 && Math.random() < (aiMode === 'master' ? 0.55 : 0.26)) {
+          tryDash(ai, angToP1);
+        }
+      }
+
+      // --- Projectiles Update (Control Tool: Root + Slow! Can be Slashed, Dodged, or Jumped!) ---
+      function updateProjectiles(dt) {
+        for (let i = projectiles.length - 1; i >= 0; i--) {
+          const pr = projectiles[i];
+          pr.x += pr.vx * dt;
+          pr.y += pr.vy * dt;
+          pr.rot += dt * 24;
+          pr.life -= dt;
+
+          if (pr.x < 10 || pr.x > W - 10 || pr.y < 40 || pr.y > H - 10 || pr.life <= 0) {
+            projectiles.splice(i, 1);
+            continue;
+          }
+
+          const target = pr.owner === p1 ? ai : p1;
+          if (!target.alive) continue;
+
+          // 1. Melee Attack Deflects / Cuts Down Projectiles!
+          if (target.state === 'attack') {
+            const wpn = MELEE_WEAPONS[target.meleeId];
+            const startup = target.isCounterAttack ? 0.05 : wpn.startup;
+            const active = target.isCounterAttack ? 0.13 : wpn.active;
+            if (target.stateTimer >= startup * 0.4 && target.stateTimer <= startup + active + 0.05) {
+              const pDist = Math.hypot(pr.x - target.x, (pr.y - target.y) / 0.8);
+              const angToPr = Math.atan2(pr.y - target.y, pr.x - target.x);
+              const arc = wpn.shape === 'line' ? 0.55 : Math.max(1.2, wpn.arcHalf);
+              if (pDist < wpn.range + 16 && Math.abs(angleDiff(angToPr, target.angle)) <= arc) {
+                playSfx('block');
+                vibrate(14);
+                target.stamina = Math.min(target.maxStamina, target.stamina + 15);
+                spawnParticles(pr.x, pr.y, pr.z, palette.white, 12, 240, 3);
+                spawnParticles(pr.x, pr.y, pr.z, palette.gold, 6, 200, 2.5);
+                spawnFloat(pr.x, pr.y, pr.z, '劈落暗器!', palette.gold);
+                projectiles.splice(i, 1);
+                continue;
+              }
+            }
+          }
+
+          const dist = Math.hypot(pr.x - target.x, (pr.y - target.y) / 0.8);
+          if (dist < pr.radius + target.radius) {
+            // 2. Jump clears waist-height projectile!
+            if (target.z > 32) {
+              if (!pr.jumpedOver) {
+                pr.jumpedOver = true;
+                spawnFloat(target.x, target.y, target.z, '轻功跃过!', '#34d399');
+              }
+              continue;
+            }
+            // 3. Universal Dodge evades projectile & triggers Perfect Dodge Counter!
+            if (target.state === 'dodge') {
+              triggerPerfectDodge(target);
+              projectiles.splice(i, 1);
+              continue;
+            }
+            // 4. Hidden Weapon Hit: -1 HP + Brief Root (定身) + Slow (迟缓)!
+            const rootDur = pr.type === 'shuriken' ? 0.55 : 0.45;
+            const slowDur = pr.type === 'shuriken' ? 2.0 : 2.3;
+            target.rootTimer = Math.max(target.rootTimer, rootDur);
+            target.slowTimer = Math.max(target.slowTimer, slowDur);
+            damageFighter(target, pr.owner, 1, '中镖 -1血 · 定身!', true);
+            projectiles.splice(i, 1);
+          }
+        }
+      }
+
+      // --- FX Update ---
+      function updateFx(dt) {
+        for (const p of petals) {
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.rot += dt * 1.4;
+          if (p.x < -10) p.x = W + 10;
+          if (p.y > H + 10) { p.y = -10; p.x = Math.random() * W; }
+        }
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vz -= 650 * dt;
+          p.z = Math.max(0, p.z + p.vz * dt);
+          p.life -= dt;
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+        for (let i = shockwaves.length - 1; i >= 0; i--) {
+          const s = shockwaves[i];
+          s.life -= dt;
+          s.r = s.maxR * (1 - s.life / s.maxLife);
+          if (s.life <= 0) shockwaves.splice(i, 1);
+        }
+        for (let i = floats.length - 1; i >= 0; i--) {
+          const fl = floats[i];
+          fl.y -= 32 * dt;
+          fl.life -= dt;
+          if (fl.life <= 0) floats.splice(i, 1);
+        }
+        for (let i = afterimages.length - 1; i >= 0; i--) {
+          afterimages[i].life -= dt;
+          if (afterimages[i].life <= 0) afterimages.splice(i, 1);
+        }
+        for (let i = slashTrails.length - 1; i >= 0; i--) {
+          slashTrails[i].life -= dt;
+          if (slashTrails[i].life <= 0) slashTrails.splice(i, 1);
+        }
+      }
+
+      // --- Rendering 2.5D Arena ---
+      function drawArena() {
+        ctx.fillStyle = palette.outerBg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Courtyard floor (rounded rect with 2.5D border wall)
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(ARENA.minX - 24, ARENA.minY - 26, (ARENA.maxX - ARENA.minX) + 48, (ARENA.maxY - ARENA.minY) + 52, 28);
+        const grad = ctx.createLinearGradient(0, ARENA.minY, 0, ARENA.maxY);
+        grad.addColorStop(0, palette.floorA);
+        grad.addColorStop(1, palette.floorB);
+        ctx.fillStyle = grad;
+        ctx.fill();
+        ctx.lineWidth = 6;
+        ctx.strokeStyle = palette.borderStone;
+        ctx.stroke();
+        ctx.clip();
+
+        // Perspective stone tiles
+        ctx.strokeStyle = palette.tileLine;
+        ctx.lineWidth = 1;
+        for (let x = ARENA.minX - 20; x < ARENA.maxX + 30; x += 64) {
+          ctx.beginPath(); ctx.moveTo(x, ARENA.minY - 30); ctx.lineTo(x, ARENA.maxY + 30); ctx.stroke();
+        }
+        for (let y = ARENA.minY - 20; y < ARENA.maxY + 30; y += 48) {
+          ctx.beginPath(); ctx.moveTo(ARENA.minX - 30, y); ctx.lineTo(ARENA.maxX + 30, y); ctx.stroke();
+        }
+
+        // Center Wuxia Taiji / Bagua Emblem (2.5D foreshortened)
+        ctx.save();
+        ctx.translate(W / 2, (ARENA.minY + ARENA.maxY) / 2);
+        ctx.scale(1, 0.72);
+        ctx.strokeStyle = palette.ringCenter;
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 128, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Subtle Taiji S-curve & yin-yang eyes
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 96, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, -48, 48, -Math.PI / 2, Math.PI / 2);
+        ctx.arc(0, 48, 48, -Math.PI / 2, Math.PI / 2, true);
+        ctx.stroke();
+        ctx.fillStyle = palette.ringCenter;
+        ctx.beginPath(); ctx.arc(0, -48, 10, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(0, 48, 10, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+
+        ctx.restore();
+
+        // Corner Vermilion Palace Lanterns (朱红灯柱)
+        const corners = [
+          [ARENA.minX - 10, ARENA.minY - 12],
+          [ARENA.maxX + 10, ARENA.minY - 12],
+          [ARENA.minX - 10, ARENA.maxY + 14],
+          [ARENA.maxX + 10, ARENA.maxY + 14],
+        ];
+        for (const [cx, cy] of corners) {
+          ctx.fillStyle = '#7f1d1d';
+          ctx.beginPath();
+          ctx.arc(cx, cy, 12, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#dc2626';
+          ctx.beginPath();
+          ctx.arc(cx, cy - 2, 8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(251, 191, 36, 0.9)';
+          ctx.beginPath();
+          ctx.arc(cx, cy - 3, 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // --- Ground Telegraphs (Honor of Kings Red Warning Zones!) ---
+      function drawGroundTelegraphs() {
+        for (const f of [p1, ai]) {
+          if (!f.alive) continue;
+
+          // MOBA foot indicator ring
+          ctx.save();
+          ctx.translate(f.x, f.y);
+          ctx.scale(1, 0.72);
+          ctx.strokeStyle = f.counterWindow > 0 ? palette.gold : (f.isPlayer ? 'rgba(13,148,136,0.72)' : 'rgba(225,29,72,0.62)');
+          ctx.lineWidth = f.counterWindow > 0 ? 3.5 : 2;
+          ctx.beginPath();
+          ctx.arc(0, 0, f.radius + 5, 0, Math.PI * 2);
+          ctx.stroke();
+
+          // Rooted (定身) & Slowed (迟缓) visual rings
+          if (f.rootTimer > 0) {
+            ctx.save();
+            ctx.setLineDash([6, 4]);
+            ctx.strokeStyle = '#c084fc';
+            ctx.lineWidth = 3.5;
+            ctx.beginPath();
+            ctx.arc(0, 0, f.radius + 12, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          } else if (f.slowTimer > 0) {
+            ctx.strokeStyle = 'rgba(129, 140, 248, 0.75)';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.arc(0, 0, f.radius + 10, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+
+          // Aiming directional arrow on the foot ring
+          ctx.rotate(f.angle);
+          ctx.fillStyle = f.isPlayer ? palette.p1 : palette.ai;
+          ctx.beginPath();
+          ctx.moveTo(f.radius + 14, 0);
+          ctx.lineTo(f.radius + 5, -5);
+          ctx.lineTo(f.radius + 5, 5);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+
+          // Attack Startup Ground Telegraph!
+          if (f.state === 'attack') {
+            const wpn = MELEE_WEAPONS[f.meleeId];
+            const startup = f.isCounterAttack ? 0.06 : wpn.startup;
+            if (f.stateTimer < startup) {
+              const prog = f.stateTimer / startup;
+              const range = f.isCounterAttack ? wpn.range + 28 : wpn.range;
+              ctx.save();
+              ctx.translate(f.x, f.y);
+              ctx.scale(1, 0.78);
+              ctx.rotate(f.angle);
+
+              const fillCol = f.isCounterAttack ? 'rgba(245,158,11,0.22)' : 'rgba(244,63,94,0.18)';
+              const strokeCol = f.isCounterAttack ? palette.gold : '#fb7185';
+
+              if (wpn.shape === 'line') {
+                ctx.fillStyle = fillCol;
+                ctx.fillRect(0, -wpn.lineWidth * 0.7, range, wpn.lineWidth * 1.4);
+                ctx.fillStyle = 'rgba(244,63,94,0.34)';
+                ctx.fillRect(0, -wpn.lineWidth * 0.7, range * prog, wpn.lineWidth * 1.4);
+                ctx.strokeStyle = strokeCol;
+                ctx.lineWidth = 2;
+                ctx.strokeRect(0, -wpn.lineWidth * 0.7, range, wpn.lineWidth * 1.4);
+              } else {
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.arc(0, 0, range, -wpn.arcHalf, wpn.arcHalf);
+                ctx.closePath();
+                ctx.fillStyle = fillCol;
+                ctx.fill();
+                ctx.strokeStyle = strokeCol;
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                // Expanding fill progress inside sector
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.arc(0, 0, range * prog, -wpn.arcHalf, wpn.arcHalf);
+                ctx.closePath();
+                ctx.fillStyle = f.isCounterAttack ? 'rgba(245,158,11,0.35)' : 'rgba(244,63,94,0.30)';
+                ctx.fill();
+              }
+              ctx.restore();
+            }
+          }
+        }
+      }
+
+      // --- Detailed Animated Weapon Renderer (Dual Axes + 3-Step Martial Variations!) ---
+      function drawSingleHandAxe(ctx, glint, isCounter, mirrorY = 1) {
+        ctx.save();
+        ctx.scale(1, mirrorY);
+        // Hardwood grip + gold pommel
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(-10, -2.5, 42, 5);
+        ctx.fillStyle = palette.gold;
+        ctx.beginPath();
+        ctx.arc(-10, 0, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        // Curved crescent hand-axe head
+        ctx.fillStyle = '#cbd5e1';
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(18, -2.5);
+        ctx.quadraticCurveTo(25, -18, 36, -12);
+        ctx.quadraticCurveTo(32, -3, 32, 3);
+        ctx.lineTo(20, 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Crimson razor edge
+        ctx.strokeStyle = isCounter ? palette.gold : '#f43f5e';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(36, -12);
+        ctx.quadraticCurveTo(33, -4, 32, 3);
+        ctx.stroke();
+        // Glint star on axe edge during windup
+        if (glint > 0) {
+          const r = 5 + Math.sin(glint * Math.PI) * 11;
+          ctx.strokeStyle = isCounter ? palette.gold : '#fb7185';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(33 - r, -6); ctx.lineTo(33 + r, -6);
+          ctx.moveTo(33, -6 - r); ctx.lineTo(33, -6 + r);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function drawAnimatedWeapon(f) {
+        const wpn = MELEE_WEAPONS[f.meleeId];
+        const step = f.attackStep || 0;
+        const startup = f.isCounterAttack ? 0.05 : wpn.startup;
+        const active = f.isCounterAttack ? 0.13 : wpn.active;
+        const t = f.stateTimer;
+        let glint = 0;
+
+        // --- Special Dual Battleaxes (宣花双斧) Renderer ---
+        if (wpn.id === 'axe') {
+          let angA = 0.72, angB = -0.88; // Left & right axes ready at sides
+          let reachA = 10, reachB = 8;
+
+          if (f.state === 'attack') {
+            if (t < startup) {
+              const p = t / startup;
+              glint = p;
+              if (step === 0) {
+                // Step 0: X-Cross Scissor Cleave windup (spread wide open!)
+                angA = 1.95 * p + 0.4;
+                angB = -1.95 * p - 0.4;
+                reachA = 8; reachB = 8;
+              } else if (step === 1) {
+                // Step 1: 360° Whirlwind windup (coil opposite sides)
+                angA = -1.2 * p;
+                angB = Math.PI - 1.2 * p;
+                reachA = 12; reachB = 12;
+              } else {
+                // Step 2: Dual Overhead Smash windup (pull back together)
+                angA = -2.1 * p;
+                angB = -1.85 * p;
+                reachA = 6; reachB = 6;
+              }
+            } else if (t < startup + active) {
+              const p = (t - startup) / active;
+              if (step === 0) {
+                // Explosive X-Cross inward scissor!
+                angA = 2.35 - 3.35 * p;
+                angB = -2.35 + 3.35 * p;
+                reachA = 18; reachB = 18;
+              } else if (step === 1) {
+                // High-speed 360° dual-axe whirlwind!
+                const spin = p * Math.PI * 2.1;
+                angA = -1.2 + spin;
+                angB = Math.PI - 1.2 + spin;
+                reachA = 20; reachB = 20;
+              } else {
+                // Twin-axe overhead cleave forward!
+                angA = -2.1 + 3.6 * p;
+                angB = -1.85 + 3.6 * p;
+                reachA = 22; reachB = 16;
+              }
+            } else {
+              const p = Math.min(1, (t - startup - active) / wpn.recovery);
+              if (step === 0) {
+                angA = -1.0 * (1 - p) + 0.72 * p;
+                angB = 1.0 * (1 - p) - 0.88 * p;
+              } else if (step === 1) {
+                angA = 0.72;
+                angB = -0.88;
+              } else {
+                angA = 1.5 * (1 - p) + 0.72 * p;
+                angB = 1.75 * (1 - p) - 0.88 * p;
+              }
+            }
+          } else {
+            const sway = Math.sin(performance.now() * 0.006 + (f.isPlayer ? 0 : 2)) * 0.1;
+            angA = 0.72 + sway;
+            angB = -0.88 - sway;
+          }
+
+          // Draw Back-Hand Axe first, then Front-Hand Axe
+          ctx.save();
+          ctx.translate(0, -22);
+          ctx.rotate(f.angle + angB);
+          ctx.translate(reachB, 0);
+          drawSingleHandAxe(ctx, glint, f.isCounterAttack, -1);
+          ctx.restore();
+
+          ctx.save();
+          ctx.translate(0, -22);
+          ctx.rotate(f.angle + angA);
+          ctx.translate(reachA, 0);
+          drawSingleHandAxe(ctx, glint, f.isCounterAttack, 1);
+          ctx.restore();
+          return;
+        }
+
+        // --- Katana (雁翎刀) & Chinese Jian (青霜剑) 3-Step Martial Variations ---
+        let swingOffset = 0;
+        let reachOffset = 0;
+        const nowT = performance.now() * 0.008;
+
+        if (f.state === 'attack') {
+          if (t < startup) {
+            const p = t / startup;
+            glint = p;
+            if (wpn.id === 'katana') {
+              if (step === 0) swingOffset = -1.8 * p;          // Right-to-left horizontal
+              else if (step === 1) swingOffset = 1.8 * p;      // Left-to-right backhand rising
+              else swingOffset = -2.1 * p;                     // 360° spinning moon slash
+            } else if (wpn.id === 'sword') {
+              if (step === 0) {
+                // Step 0 (平沙落雁): graceful wrist sword-flourish circle before lunging!
+                swingOffset = -Math.sin(p * Math.PI * 1.5) * 1.15;
+                reachOffset = -10 * p;
+              } else if (step === 1) {
+                // Step 1 (太极云剑): coil behind back for sweeping Taiji cloud arc
+                swingOffset = 1.95 * p;
+                reachOffset = 2;
+              } else {
+                // Step 2 (万剑归宗): rapid spinning sword-flower windup
+                swingOffset = -p * Math.PI * 2.0;
+                reachOffset = -6 * p;
+              }
+            }
+          } else if (t < startup + active) {
+            const p = (t - startup) / active;
+            if (wpn.id === 'katana') {
+              if (step === 0) swingOffset = -1.8 + 3.6 * p;
+              else if (step === 1) swingOffset = 1.8 - 3.6 * p;
+              else swingOffset = -2.1 + Math.PI * 2.2 * p;
+            } else if (wpn.id === 'sword') {
+              if (step === 0) {
+                // Flowing diagonal glide & point-thrust
+                swingOffset = -0.35 * (1 - p);
+                reachOffset = -10 + 54 * Math.sin(p * Math.PI * 0.65);
+              } else if (step === 1) {
+                // Sweeping Taiji cloud-sword arc!
+                swingOffset = 1.95 - 3.9 * p;
+                reachOffset = 18 * Math.sin(p * Math.PI);
+              } else {
+                // Sword-qi release flourish!
+                swingOffset = Math.sin(p * Math.PI * 2) * 0.32;
+                reachOffset = 22 + 24 * Math.sin(p * Math.PI * 0.8);
+              }
+            }
+          } else {
+            const p = Math.min(1, (t - startup - active) / wpn.recovery);
+            if (wpn.id === 'katana') {
+              const endAng = step === 1 ? -1.8 : 1.8;
+              swingOffset = endAng * (1 - p) + 0.55 * p;
+            } else if (wpn.id === 'sword') {
+              // Graceful Wuxia sword-收势 (wrist flick settle)
+              const endAng = step === 1 ? -1.95 : (step === 0 ? 0.35 : -0.4);
+              swingOffset = endAng * (1 - p) + (-2.35) * p; // Settles into classic trailing-behind-back Wuxia sword idle!
+              reachOffset = 20 * (1 - p);
+            }
+          }
+        } else {
+          if (wpn.id === 'sword') {
+            // Classic Wuxia sword stance: held gracefully angled back & down (负剑/斜拖剑势)!
+            swingOffset = -2.35 + Math.sin(nowT * 0.65 + (f.isPlayer ? 0 : 2)) * 0.09;
+          } else {
+            swingOffset = 0.55 + Math.sin(nowT * 0.65 + (f.isPlayer ? 0 : 2)) * 0.08;
+          }
+        }
+
+        ctx.save();
+        ctx.translate(0, -22);
+        ctx.rotate(f.angle + swingOffset);
+        ctx.translate(12 + reachOffset, 0);
+
+        if (wpn.id === 'katana') {
+          ctx.fillStyle = '#1e293b';
+          ctx.fillRect(-10, -2.5, 12, 5);
+          ctx.fillStyle = palette.gold;
+          ctx.fillRect(1, -6, 3.5, 12);
+          ctx.fillStyle = '#e2e8f0';
+          ctx.strokeStyle = '#64748b';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(4.5, -2.2);
+          ctx.quadraticCurveTo(28, -4.5, 50, -1);
+          ctx.lineTo(46, 2.4);
+          ctx.quadraticCurveTo(26, 0.5, 4.5, 2.2);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        } else if (wpn.id === 'sword') {
+          // --- Authentic Chinese Jian (青霜古剑 + 飘动剑穗) ---
+          // Flowing crimson/jade sword tassel (剑穗) from pommel!
+          const tasselWave = Math.sin(nowT * 1.8) * 5;
+          ctx.strokeStyle = f.isPlayer ? '#f43f5e' : '#fbbf24';
+          ctx.lineWidth = 2.2;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(-11, 0);
+          ctx.quadraticCurveTo(-18, tasselWave * 0.7, -25, tasselWave);
+          ctx.stroke();
+          ctx.fillStyle = f.isPlayer ? '#fb7185' : '#fde68a';
+          ctx.beginPath();
+          ctx.arc(-25, tasselWave, 2.3, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Gold pommel & wrapped hilt
+          ctx.fillStyle = palette.gold;
+          ctx.beginPath();
+          ctx.arc(-10, 0, 2.8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#1e293b';
+          ctx.fillRect(-9, -2, 10, 4);
+
+          // Ornate Chinese cloud-wing crossguard (云纹铜剑格)
+          ctx.fillStyle = palette.gold;
+          ctx.beginPath();
+          ctx.moveTo(0, -8);
+          ctx.quadraticCurveTo(4, -5, 3, 0);
+          ctx.quadraticCurveTo(4, 5, 0, 8);
+          ctx.lineTo(-2, 5);
+          ctx.lineTo(-2, -5);
+          ctx.closePath();
+          ctx.fill();
+
+          // Double-edged slender cyan-silver Jian blade + central spine ridge (剑脊)
+          ctx.fillStyle = '#ecfeff';
+          ctx.strokeStyle = '#06b6d4';
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.moveTo(3, -3.2);
+          ctx.lineTo(44, -2.2);
+          ctx.lineTo(56, 0);
+          ctx.lineTo(44, 2.2);
+          ctx.lineTo(3, 3.2);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.strokeStyle = '#67e8f9';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(4, 0);
+          ctx.lineTo(52, 0);
+          ctx.stroke();
+        }
+
+        if (glint > 0) {
+          const r = 6 + Math.sin(glint * Math.PI) * 14;
+          ctx.strokeStyle = f.isCounterAttack ? palette.gold : (wpn.id === 'sword' ? '#67e8f9' : '#fb7185');
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(38 - r, 0); ctx.lineTo(38 + r, 0);
+          ctx.moveTo(38, -r); ctx.lineTo(38, r);
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+
+      // --- Draw Fighter (Articulated Ink-Wash Wuxia Stickman!) ---
+      function drawFighter(f) {
+        const mainColor = f.isPlayer ? palette.p1 : palette.ai;
+        const darkColor = f.isPlayer ? palette.p1Dark : palette.aiDark;
+        const inkBody = palette.isLight ? '#18181b' : '#f1f5f9';
+        const facingX = Math.cos(f.angle) >= 0 ? 1 : -1;
+        const spd = Math.hypot(f.vx, f.vy);
+
+        // Ground Shadow (shrinks as z increases during Jump!)
+        const shadowScale = Math.max(0.42, 1 - f.z / 170);
+        ctx.save();
+        ctx.fillStyle = 'rgba(0,0,0,0.28)';
+        ctx.beginPath();
+        ctx.ellipse(f.x, f.y + 2, 18 * shadowScale, 9 * shadowScale, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // 4-Node Flowing Silk Ribbon (drawn in world space behind stickman!)
+        if (f.alive && f.ribbon && f.ribbon.length >= 4) {
+          ctx.save();
+          if (f.state === 'dodge') ctx.globalAlpha = 0.45;
+          ctx.strokeStyle = f.counterWindow > 0 ? palette.gold : (f.isPlayer ? '#2dd4bf' : '#fb7185');
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          for (let i = 0; i < f.ribbon.length - 1; i++) {
+            ctx.lineWidth = Math.max(1.5, 4.5 - i * 1.1);
+            ctx.beginPath();
+            ctx.moveTo(f.ribbon[i].x, f.ribbon[i].y);
+            ctx.lineTo(f.ribbon[i + 1].x, f.ribbon[i + 1].y);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        ctx.save();
+        const bob = f.z <= 1 && spd > 25 ? Math.abs(Math.sin(f.walkPhase)) * 3.5 : 0;
+        const squashY = 1 - f.landSquash * 0.45;
+        const squashX = 1 + f.landSquash * 0.25;
+        ctx.translate(f.x, f.y - f.z - bob);
+        ctx.scale(squashX, squashY);
+
+        if (!f.alive) {
+          ctx.rotate(facingX * 1.45);
+          ctx.globalAlpha = 0.55;
+        } else if (f.state === 'dodge') {
+          ctx.globalAlpha = 0.42;
+        } else if (f.hurtInvuln > 0 && Math.floor(performance.now() / 55) % 2 === 0) {
+          ctx.globalAlpha = 0.55;
+        }
+
+        // Compute dynamic stickman posture
+        let lean = 0;
+        if (f.state === 'dash') lean = facingX * 0.46;
+        else if (f.state === 'dodge') lean = facingX * 0.35;
+        else if (f.state === 'stunned') lean = -facingX * 0.34;
+        else if (f.state === 'attack') lean = facingX * 0.22;
+        else if (spd > 30) lean = facingX * 0.22;
+
+        const hipX = 0, hipY = -17;
+        const shX = Math.sin(lean) * 19, shY = hipY - Math.cos(lean) * 19;
+        const headX = shX + Math.sin(lean) * 8, headY = shY - 8;
+
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        // --- Articulated Legs (Thigh + Calf) ---
+        const isAir = f.z > 4;
+        const stride = spd > 25 ? Math.sin(f.walkPhase) : 0;
+        const drawLeg = (phaseSign, color) => {
+          let kneeX, kneeY, footX, footY;
+          if (isAir) {
+            // Mid-air tucked martial jump pose
+            kneeX = hipX + facingX * (phaseSign > 0 ? 9 : -5);
+            kneeY = hipY + 7;
+            footX = kneeX - facingX * 6;
+            footY = kneeY + 7;
+          } else if (f.state === 'dash') {
+            kneeX = hipX + (phaseSign > 0 ? facingX * 11 : -facingX * 10);
+            kneeY = hipY + 8;
+            footX = kneeX + (phaseSign > 0 ? facingX * 5 : -facingX * 8);
+            footY = 0;
+          } else {
+            const s = stride * phaseSign;
+            kneeX = hipX + s * 8 + facingX * 2;
+            kneeY = hipY + 9 - Math.max(0, s) * 3;
+            footX = hipX + s * 13;
+            footY = Math.min(0, -Math.max(0, s) * 4);
+          }
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 3.8;
+          ctx.beginPath();
+          ctx.moveTo(hipX, hipY);
+          ctx.lineTo(kneeX, kneeY);
+          ctx.lineTo(footX, footY);
+          ctx.stroke();
+        };
+
+        drawLeg(-1, darkColor);
+        drawLeg(1, inkBody);
+
+        // --- Flowing Martial Skirt / Lower Sash (Stickman Waist Cloth) ---
+        ctx.fillStyle = f.state === 'stunned' ? '#94a3b8' : mainColor;
+        ctx.beginPath();
+        ctx.moveTo(hipX - 6, hipY - 2);
+        ctx.lineTo(hipX + 6, hipY - 2);
+        ctx.lineTo(hipX + 9 - facingX * 4, hipY + 10);
+        ctx.lineTo(hipX - 9 - facingX * 4, hipY + 9);
+        ctx.closePath();
+        ctx.fill();
+
+        // --- Spine / Torso (Crisp Tapered Stickman Core + Sash) ---
+        ctx.strokeStyle = inkBody;
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(hipX, hipY);
+        ctx.lineTo(shX, shY);
+        ctx.stroke();
+
+        // Colored martial vest accent across torso
+        ctx.strokeStyle = mainColor;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(hipX, hipY - 2);
+        ctx.lineTo(shX, shY + 2);
+        ctx.stroke();
+
+        // Waist belt highlight
+        ctx.strokeStyle = f.counterWindow > 0 ? palette.gold : '#fde68a';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(hipX - 6, hipY - 1);
+        ctx.lineTo(hipX + 6, hipY - 1);
+        ctx.stroke();
+
+        // --- Back Arm (Martial Sword-Finger 剑诀 / Balance Pose) ---
+        const backElbowX = shX - facingX * 9;
+        const backElbowY = shY + 6;
+        const backHandX = backElbowX - facingX * (f.meleeId === 'sword' ? 8 : 5);
+        const backHandY = backElbowY + (f.meleeId === 'sword' ? -5 : 4);
+        ctx.strokeStyle = darkColor;
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(shX, shY + 2);
+        ctx.lineTo(backElbowX, backElbowY);
+        ctx.lineTo(backHandX, backHandY);
+        ctx.stroke();
+
+        // --- Head (Stickman Ink Head + Glowing Sharp Eyes) ---
+        ctx.fillStyle = inkBody;
+        ctx.beginPath();
+        ctx.arc(headX, headY, 7.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Sharp gleaming eyes peeking beneath the bamboo hat
+        ctx.fillStyle = f.counterWindow > 0 ? palette.gold : (f.isPlayer ? '#2dd4bf' : '#fb7185');
+        ctx.fillRect(headX + facingX * 1.5, headY - 1, facingX * 4.5, 2.2);
+
+        // --- Front Weapon Arm + Animated Weapon ---
+        ctx.strokeStyle = inkBody;
+        ctx.lineWidth = 3.4;
+        ctx.beginPath();
+        ctx.moveTo(shX, shY + 2);
+        ctx.lineTo(shX + Math.cos(f.angle) * 10, shY + 5 + Math.sin(f.angle) * 6);
+        ctx.stroke();
+
+        if (f.alive) {
+          ctx.save();
+          ctx.translate(shX, shY + 24); // Align weapon with shoulder/hand
+          drawAnimatedWeapon(f);
+          ctx.restore();
+        }
+
+        // --- Dynamic Conical Bamboo Hat (江湖斗笠, tilts with lean!) ---
+        ctx.save();
+        ctx.translate(headX, headY - 3);
+        ctx.rotate(lean * 0.55 + (f.state === 'stunned' ? -facingX * 0.25 : 0));
+        ctx.fillStyle = f.isPlayer ? '#d6c39c' : '#292524';
+        ctx.strokeStyle = f.counterWindow > 0 ? palette.gold : (f.isPlayer ? '#8c7248' : '#e11d48');
+        ctx.lineWidth = f.counterWindow > 0 ? 2.5 : 1.5;
+        ctx.beginPath();
+        ctx.moveTo(0, -13);
+        ctx.lineTo(-21, 1);
+        ctx.quadraticCurveTo(0, 6, 21, 1);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Hat crown band
+        ctx.strokeStyle = mainColor;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-8, -4);
+        ctx.quadraticCurveTo(0, -2, 8, -4);
+        ctx.stroke();
+        ctx.restore();
+
+        // Overhead 3-Segment HP Bar (MOBA style!)
+        if (f.alive) {
+          const segW = 11, gap = 2, totalW = segW * 3 + gap * 2;
+          const bx = -totalW / 2, by = -68;
+          ctx.fillStyle = 'rgba(0,0,0,0.58)';
+          ctx.beginPath();
+          ctx.roundRect(bx - 2, by - 2, totalW + 4, 9, 3);
+          ctx.fill();
+          for (let i = 0; i < f.maxHp; i++) {
+            ctx.fillStyle = i < f.hp ? (f.isPlayer ? '#10b981' : '#f43f5e') : 'rgba(255,255,255,0.18)';
+            ctx.fillRect(bx + i * (segW + gap), by, segW, 5);
+          }
+        }
+
+        // Stun halo
+        if (f.state === 'stunned') {
+          ctx.fillStyle = palette.gold;
+          for (let i = 0; i < 3; i++) {
+            const a = performance.now() * 0.009 + (i * Math.PI * 2) / 3;
+            ctx.beginPath();
+            ctx.arc(Math.cos(a) * 15, -75 + Math.sin(a) * 4, 3.2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        ctx.restore();
+      }
+
+      // --- Draw Slash Trails, Projectiles, Shockwaves & Bamboo Leaves ---
+      function drawSlashTrails() {
+        for (const tr of slashTrails) {
+          const alpha = tr.life / tr.maxLife;
+          const prog = 1 - alpha; // 0 -> 1 over trail lifetime
+          const step = tr.comboStep || 0;
+          ctx.save();
+          ctx.globalAlpha = alpha * 0.9;
+          ctx.translate(tr.x, tr.y - tr.z * 0.5);
+          ctx.scale(1, 0.78);
+          ctx.rotate(tr.angle);
+          ctx.lineCap = 'round';
+
+          if (tr.meleeId === 'sword') {
+            // --- 青霜剑: Flowing Cyan-White Wuxia Sword Qi ---
+            const drawPhantomJian = (ox, oy, len, scaleW) => {
+              const g = ctx.createLinearGradient(ox, oy, ox + len, oy);
+              g.addColorStop(0, 'rgba(103,232,249,0.05)');
+              g.addColorStop(0.5, 'rgba(34,211,238,0.85)');
+              g.addColorStop(1, '#ffffff');
+              ctx.fillStyle = g;
+              ctx.beginPath();
+              ctx.moveTo(ox, oy - scaleW);
+              ctx.lineTo(ox + len * 0.82, oy - scaleW * 0.6);
+              ctx.lineTo(ox + len, oy);
+              ctx.lineTo(ox + len * 0.82, oy + scaleW * 0.6);
+              ctx.lineTo(ox, oy + scaleW);
+              ctx.closePath();
+              ctx.fill();
+              // Central glowing sword spine
+              ctx.strokeStyle = '#ffffff';
+              ctx.lineWidth = 1.5;
+              ctx.beginPath();
+              ctx.moveTo(ox + 6, oy);
+              ctx.lineTo(ox + len, oy);
+              ctx.stroke();
+            };
+
+            if (step === 2) {
+              // Step 2 (万剑归宗): 5 translucent flying phantom Jian blades surging forward!
+              const surge = prog * 26;
+              drawPhantomJian(surge * 0.7, -24, tr.range * 0.75, 3.8);
+              drawPhantomJian(surge * 0.9, -12, tr.range * 0.92, 4.5);
+              drawPhantomJian(surge * 1.1, 0, tr.range * 1.08, 5.5);
+              drawPhantomJian(surge * 0.9, 12, tr.range * 0.92, 4.5);
+              drawPhantomJian(surge * 0.7, 24, tr.range * 0.75, 3.8);
+            } else if (step === 1) {
+              // Step 1 (太极云剑): Dual flowing silk cloud-sword arcs + wispy ribbons
+              ctx.strokeStyle = 'rgba(6, 182, 212, 0.55)';
+              ctx.lineWidth = 14;
+              ctx.beginPath();
+              ctx.arc(0, 0, tr.range * 0.76, -1.25, 1.25);
+              ctx.stroke();
+
+              ctx.strokeStyle = '#a5f3fc';
+              ctx.lineWidth = 4.5;
+              ctx.beginPath();
+              ctx.arc(0, 0, tr.range * 0.84, -1.15, 1.15);
+              ctx.stroke();
+
+              ctx.strokeStyle = '#ffffff';
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.arc(0, 0, tr.range * 0.64, -0.95, 0.95);
+              ctx.stroke();
+            } else {
+              // Step 0 (平沙落雁): Silk-ribbon glide thrust + blooming lotus starburst at tip!
+              drawPhantomJian(prog * 14, 0, tr.range * 1.02, 7.5);
+              // Flowing S-curve wind ribbon around blade
+              ctx.strokeStyle = 'rgba(165, 243, 252, 0.8)';
+              ctx.lineWidth = 2.2;
+              ctx.beginPath();
+              ctx.moveTo(8, -10);
+              ctx.bezierCurveTo(tr.range * 0.35, 14, tr.range * 0.65, -14, tr.range * 0.95, 4);
+              ctx.stroke();
+              // Blooming cyan-white lotus star at sword tip
+              const tipX = tr.range * 0.98 + prog * 12;
+              const sr = 12 + prog * 10;
+              ctx.strokeStyle = '#ffffff';
+              ctx.lineWidth = 2.4;
+              ctx.beginPath();
+              ctx.moveTo(tipX - sr, 0); ctx.lineTo(tipX + sr, 0);
+              ctx.moveTo(tipX, -sr * 0.85); ctx.lineTo(tipX, sr * 0.85);
+              ctx.stroke();
+            }
+          } else if (tr.meleeId === 'axe') {
+            // --- 宣花双斧: Fiery Crimson-Gold Explosive Axe Qi ---
+            if (step === 0) {
+              // Step 0 (十字剪劈): Dual crimson-gold X-arcs + central golden cross-starburst!
+              ctx.strokeStyle = 'rgba(225, 29, 72, 0.75)';
+              ctx.lineWidth = 18;
+              ctx.beginPath(); ctx.arc(10, -14, tr.range * 0.72, -0.35, 1.3); ctx.stroke();
+              ctx.beginPath(); ctx.arc(10, 14, tr.range * 0.72, -1.3, 0.35); ctx.stroke();
+
+              ctx.strokeStyle = '#fbbf24';
+              ctx.lineWidth = 5;
+              ctx.beginPath(); ctx.arc(10, -14, tr.range * 0.79, -0.22, 1.18); ctx.stroke();
+              ctx.beginPath(); ctx.arc(10, 14, tr.range * 0.79, -1.18, 0.22); ctx.stroke();
+
+              // Central golden X impact flare
+              const fx = tr.range * 0.68;
+              const fr = 14 + prog * 14;
+              ctx.strokeStyle = '#fef08a';
+              ctx.lineWidth = 3;
+              ctx.beginPath();
+              ctx.moveTo(fx - fr, -fr * 0.7); ctx.lineTo(fx + fr, fr * 0.7);
+              ctx.moveTo(fx - fr, fr * 0.7); ctx.lineTo(fx + fr, -fr * 0.7);
+              ctx.stroke();
+            } else if (step === 1) {
+              // Step 1 (旋风双斧): Double-helix fiery crimson & gold whirlwind vortex!
+              ctx.strokeStyle = 'rgba(225, 29, 72, 0.65)';
+              ctx.lineWidth = 22;
+              ctx.beginPath();
+              ctx.arc(0, 0, tr.range * 0.76, 0, Math.PI * 2);
+              ctx.stroke();
+
+              ctx.strokeStyle = '#fbbf24';
+              ctx.lineWidth = 5.5;
+              ctx.setLineDash([34, 16]);
+              ctx.lineDashOffset = -prog * 55;
+              ctx.beginPath();
+              ctx.arc(0, 0, tr.range * 0.85, 0, Math.PI * 2);
+              ctx.stroke();
+
+              ctx.strokeStyle = '#ffffff';
+              ctx.lineWidth = 2.5;
+              ctx.setLineDash([18, 28]);
+              ctx.lineDashOffset = prog * 45;
+              ctx.beginPath();
+              ctx.arc(0, 0, tr.range * 0.64, 0, Math.PI * 2);
+              ctx.stroke();
+              ctx.setLineDash([]);
+            } else {
+              // Step 2 (力劈华山): Heavy twin crimson-gold smash waves!
+              ctx.strokeStyle = 'rgba(159, 18, 57, 0.75)';
+              ctx.lineWidth = 26;
+              ctx.beginPath(); ctx.arc(0, 0, tr.range * 0.8, -1.45, 1.45); ctx.stroke();
+              ctx.strokeStyle = '#f43f5e';
+              ctx.lineWidth = 12;
+              ctx.beginPath(); ctx.arc(0, 0, tr.range * 0.75, -1.3, 1.3); ctx.stroke();
+              ctx.strokeStyle = '#fef08a';
+              ctx.lineWidth = 4.5;
+              ctx.beginPath(); ctx.arc(0, 0, tr.range * 0.62, -1.05, 1.05); ctx.stroke();
+            }
+          } else {
+            // --- 雁翎刀: 3-Layer Calligraphic Ink-Wash Crescent Blade Qi ---
+            const arc = step === 2 ? Math.PI : tr.arcHalf;
+            // Layer 1: Outer dark ink-wash brushstroke halo
+            ctx.strokeStyle = palette.isLight ? 'rgba(15, 23, 42, 0.45)' : 'rgba(15, 23, 42, 0.75)';
+            ctx.lineWidth = step === 2 ? 26 : 22;
+            ctx.beginPath();
+            ctx.arc(0, 0, tr.range * 0.74, -arc, arc);
+            ctx.stroke();
+
+            // Layer 2: Jade-teal / gold martial energy core
+            ctx.strokeStyle = tr.color;
+            ctx.lineWidth = step === 2 ? 12 : 10;
+            ctx.beginPath();
+            ctx.arc(0, 0, tr.range * 0.78, -arc * 0.94, arc * 0.94);
+            ctx.stroke();
+
+            // Layer 3: Razor-sharp bright white edge + inner ink ripple
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 3.2;
+            ctx.beginPath();
+            ctx.arc(0, 0, tr.range * 0.87, -arc * 0.85, arc * 0.85);
+            ctx.stroke();
+
+            ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+            ctx.lineWidth = 1.8;
+            ctx.setLineDash([12, 10]);
+            ctx.beginPath();
+            ctx.arc(0, 0, tr.range * 0.62, -arc * 0.75, arc * 0.75);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
+          ctx.restore();
+        }
+      }
+
+      function drawProjectiles() {
+        for (const pr of projectiles) {
+          ctx.fillStyle = 'rgba(0,0,0,0.22)';
+          ctx.beginPath();
+          ctx.ellipse(pr.x, pr.y + 2, 7, 3.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          const sy = pr.y - pr.z;
+          ctx.save();
+          ctx.translate(pr.x, sy);
+          ctx.strokeStyle = pr.owner.isPlayer ? 'rgba(20,184,166,0.55)' : 'rgba(225,29,72,0.55)';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(-pr.vx * 0.04, -pr.vy * 0.04);
+          ctx.stroke();
+
+          if (pr.type === 'shuriken') {
+            ctx.rotate(pr.rot);
+            ctx.fillStyle = palette.text;
+            for (let i = 0; i < 4; i++) {
+              ctx.rotate(Math.PI / 2);
+              ctx.beginPath();
+              ctx.moveTo(0, 0);
+              ctx.lineTo(3.5, -3.5);
+              ctx.lineTo(0, -11);
+              ctx.lineTo(-3.5, -3.5);
+              ctx.closePath();
+              ctx.fill();
+            }
+          } else {
+            ctx.rotate(Math.atan2(pr.vy, pr.vx));
+            ctx.fillStyle = palette.gold;
+            ctx.beginPath();
+            ctx.moveTo(13, 0);
+            ctx.lineTo(-7, -4.5);
+            ctx.lineTo(-3, 0);
+            ctx.lineTo(-7, 4.5);
+            ctx.closePath();
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+      }
+
+      function drawFx() {
+        for (const s of shockwaves) {
+          ctx.save();
+          ctx.globalAlpha = s.life / s.maxLife;
+          ctx.translate(s.x, s.y);
+          ctx.scale(1, 0.72);
+          ctx.strokeStyle = s.color;
+          ctx.lineWidth = s.lineWidth;
+          ctx.beginPath();
+          ctx.arc(0, 0, s.r, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        for (const a of afterimages) {
+          ctx.save();
+          ctx.globalAlpha = (a.life / a.maxLife) * 0.34;
+          ctx.fillStyle = a.color;
+          ctx.beginPath();
+          ctx.roundRect(a.x - 13, a.y - a.z - 34, 26, 32, 9);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        for (const p of particles) {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y - p.z, p.size, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Drifting Wuxia Bamboo Leaves (竹林飘叶)
+        ctx.save();
+        ctx.fillStyle = palette.bambooLeaf;
+        for (const pt of petals) {
+          ctx.save();
+          ctx.translate(pt.x, pt.y);
+          ctx.rotate(pt.rot);
+          ctx.beginPath();
+          ctx.moveTo(-pt.size * 2.1, 0);
+          ctx.quadraticCurveTo(0, -pt.size * 0.85, pt.size * 2.1, 0);
+          ctx.quadraticCurveTo(0, pt.size * 0.85, -pt.size * 2.1, 0);
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.restore();
+
+        // Floating combat text
+        ctx.save();
+        ctx.font = 'bold 13px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        for (const fl of floats) {
+          ctx.globalAlpha = Math.min(1, fl.life / (fl.maxLife * 0.4));
+          ctx.fillStyle = fl.color;
+          ctx.fillText(fl.text, fl.x, fl.y);
+        }
+        ctx.restore();
+
+        if (roundBanner) {
+          ctx.save();
+          ctx.fillStyle = 'rgba(0,0,0,0.48)';
+          ctx.fillRect(0, H / 2 - 34, W, 68);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 28px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(roundBanner, W / 2, H / 2);
+          ctx.restore();
+        }
+      }
+
+      // --- HUD & Touch Button Live Feedback ---
+      const elP1Stamina = document.getElementById('p1StaminaBar');
+      const elAiStamina = document.getElementById('aiStaminaBar');
+      const elP1Dodge = document.getElementById('p1DodgeCd');
+      const elP1Ranged = document.getElementById('p1RangedCd');
+      const elClashHud = document.getElementById('clashHud');
+      const elAiDodge = document.getElementById('aiDodgeCd');
+      const elAiRanged = document.getElementById('aiRangedCd');
+      const elP1Score = document.getElementById('p1Score');
+      const elAiScore = document.getElementById('aiScore');
+      const elRound = document.getElementById('roundNum');
+      const elP1Badge = document.getElementById('p1WeaponBadge');
+      const elAiBadge = document.getElementById('aiWeaponBadge');
+
+      const btnAttack = document.getElementById('btnAttack');
+      const btnAttackLabel = document.getElementById('btnAttackLabel');
+      const btnAttackSub = document.getElementById('btnAttackSub');
+      const cdDodgeTouch = document.getElementById('cdDodgeTouch');
+      const cdRangedTouch = document.getElementById('cdRangedTouch');
+
+      const stageWrapper = document.getElementById('stageWrapper');
+      const immersiveHud = document.getElementById('immersiveHud');
+      const fsP1Stamina = document.getElementById('fsP1Stamina');
+      const fsAiStamina = document.getElementById('fsAiStamina');
+      const fsP1Score = document.getElementById('fsP1Score');
+      const fsAiScore = document.getElementById('fsAiScore');
+      const elP1HpPips = document.getElementById('p1HpPips');
+      const elAiHpPips = document.getElementById('aiHpPips');
+      const elFsP1Hp = document.getElementById('fsP1Hp');
+      const elFsAiHp = document.getElementById('fsAiHp');
+
+      let isImmersive = false;
+      let isRotated = false;
+
+      function fmtCd(label, val) {
+        return val > 0.05 ? `${label}: ${val.toFixed(1)}s` : `${label}: 就绪`;
+      }
+
+      function syncHpContainer(container, hp, activeClass) {
+        if (!container) return;
+        const pips = container.children;
+        for (let i = 0; i < pips.length; i++) {
+          const filled = i < hp;
+          pips[i].classList.toggle(activeClass, filled);
+          pips[i].classList.toggle('bg-white/20', !filled);
+        }
+      }
+
+      function updateHudText() {
+        elP1Score.textContent = score.p1;
+        elAiScore.textContent = score.ai;
+        fsP1Score.textContent = score.p1;
+        fsAiScore.textContent = score.ai;
+        elRound.textContent = roundNum;
+        elP1Badge.textContent = `${MELEE_WEAPONS[p1.meleeId].name} / ${RANGED_WEAPONS[p1.rangedId].name}`;
+        elAiBadge.textContent = `敌: ${MELEE_WEAPONS[ai.meleeId].name}`;
+      }
+
+      function updateHudBars() {
+        syncHpContainer(elP1HpPips, p1.hp, 'bg-rose-500');
+        syncHpContainer(elAiHpPips, ai.hp, 'bg-rose-500');
+        syncHpContainer(elFsP1Hp, p1.hp, 'bg-rose-500');
+        syncHpContainer(elFsAiHp, ai.hp, 'bg-rose-500');
+
+        const p1Pct = `${Math.max(0, (p1.stamina / p1.maxStamina) * 100)}%`;
+        const aiPct = `${Math.max(0, (ai.stamina / ai.maxStamina) * 100)}%`;
+        elP1Stamina.style.width = p1Pct;
+        elAiStamina.style.width = aiPct;
+        fsP1Stamina.style.width = p1Pct;
+        fsAiStamina.style.width = aiPct;
+
+        elP1Dodge.textContent = fmtCd('身法', p1.dodgeCd);
+        elP1Ranged.textContent = fmtCd('暗器', p1.rangedCd);
+        elAiDodge.textContent = fmtCd('身法', ai.dodgeCd);
+        elAiRanged.textContent = fmtCd('暗器', ai.rangedCd);
+
+        if (clashCount > 0) {
+          elClashHud.classList.remove('hidden');
+          elClashHud.textContent = `拆招 ${clashCount}/3`;
+        } else {
+          elClashHud.classList.add('hidden');
+        }
+
+        // Dynamic Counter Button highlight on touch UI!
+        if (p1.counterWindow > 0) {
+          btnAttack.classList.remove('bg-teal-600/90');
+          btnAttack.classList.add('bg-amber-500', 'ring-4', 'ring-amber-300/80');
+          btnAttackLabel.textContent = '反击!';
+          btnAttackSub.textContent = '绝杀';
+        } else {
+          btnAttack.classList.add('bg-teal-600/90');
+          btnAttack.classList.remove('bg-amber-500', 'ring-4', 'ring-amber-300/80');
+          btnAttackLabel.textContent = '攻';
+          btnAttackSub.textContent = '拆招/挡镖';
+        }
+        cdDodgeTouch.textContent = p1.dodgeCd > 0.05 ? `${p1.dodgeCd.toFixed(1)}s` : '闪避';
+        cdRangedTouch.textContent = p1.rangedCd > 0.05 ? `${p1.rangedCd.toFixed(1)}s` : RANGED_WEAPONS[p1.rangedId].name;
+      }
+
+      // --- Ground Cracks, Shrinking Ink Sword Formation & Lethal Kill Flash ---
+      function drawGroundCracks() {
+        for (const c of groundCracks) {
+          const a = Math.min(1, c.life / c.maxLife);
+          ctx.save();
+          ctx.globalAlpha = a * 0.65;
+          ctx.translate(c.x, c.y);
+          ctx.scale(1, 0.72);
+          ctx.strokeStyle = palette.isLight ? '#292524' : '#020617';
+          ctx.lineWidth = 2.2;
+          for (let i = 0; i < 6; i++) {
+            const ang = c.angle + (i * Math.PI * 2) / 6 + 0.2;
+            const len = 18 + (i % 2) * 14;
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(Math.cos(ang) * len * 0.5, Math.sin(ang) * len * 0.5);
+            ctx.lineTo(Math.cos(ang + 0.18) * len, Math.sin(ang + 0.18) * len);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+      }
+
+      function drawSwordFormation() {
+        if (!zoneActive) return;
+        const t = performance.now() * 0.0015;
+
+        // Dark ink hazard mist outside the safe ellipse (evenodd cutout!)
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, W, H);
+        ctx.ellipse(ZONE_CX, ZONE_CY, zoneRx, zoneRy, 0, 0, Math.PI * 2);
+        ctx.fillStyle = palette.isLight ? 'rgba(28, 25, 23, 0.36)' : 'rgba(159, 18, 57, 0.26)';
+        ctx.fill('evenodd');
+
+        // Glowing shrinking boundary ring
+        ctx.strokeStyle = '#f43f5e';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([12, 6]);
+        ctx.lineDashOffset = -t * 28;
+        ctx.beginPath();
+        ctx.ellipse(ZONE_CX, ZONE_CY, zoneRx, zoneRy, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Orbiting miniature ink-swords along the formation perimeter
+        const swordCount = 8;
+        for (let i = 0; i < swordCount; i++) {
+          const ang = t + (i * Math.PI * 2) / swordCount;
+          const sx = ZONE_CX + Math.cos(ang) * zoneRx;
+          const sy = ZONE_CY + Math.sin(ang) * zoneRy;
+          ctx.save();
+          ctx.translate(sx, sy);
+          ctx.rotate(ang + Math.PI / 2);
+          ctx.fillStyle = '#fda4af';
+          ctx.beginPath();
+          ctx.moveTo(9, 0);
+          ctx.lineTo(-6, -2.5);
+          ctx.lineTo(-6, 2.5);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+        ctx.restore();
+      }
+
+      function drawKillFlash() {
+        if (killFlashTimer <= 0 || !killSlashLine) return;
+        const p = killFlashTimer / 0.26;
+        ctx.save();
+        // High-contrast ink-wash dramatic flash
+        ctx.fillStyle = `rgba(15, 23, 42, ${0.42 * p})`;
+        ctx.fillRect(0, 0, W, H);
+
+        // Diagonal crimson calligraphic slash line across the defeated fighter!
+        ctx.translate(killSlashLine.x, killSlashLine.y);
+        ctx.rotate(killSlashLine.angle);
+        ctx.strokeStyle = `rgba(225, 29, 72, ${Math.min(1, p * 1.4)})`;
+        ctx.lineWidth = 9 * p;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(-260, 0);
+        ctx.lineTo(260, 0);
+        ctx.stroke();
+
+        ctx.strokeStyle = `rgba(255, 255, 255, ${Math.min(1, p * 1.5)})`;
+        ctx.lineWidth = 3 * p;
+        ctx.beginPath();
+        ctx.moveTo(-210, 0);
+        ctx.lineTo(210, 0);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // --- Main Loop ---
+      let lastTime = performance.now();
+      function loop(now) {
+        const rawDt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+
+        if (killFlashTimer > 0) killFlashTimer = Math.max(0, killFlashTimer - rawDt);
+
+        if (started) {
+          if (hitstop > 0) {
+            hitstop -= rawDt;
+          } else {
+            const dt = rawDt;
+            if (clashResetTimer > 0) {
+              clashResetTimer -= dt;
+              if (clashResetTimer <= 0) clashCount = 0;
+            }
+            // Decay ground cracks
+            for (let i = groundCracks.length - 1; i >= 0; i--) {
+              groundCracks[i].life -= dt;
+              if (groundCracks[i].life <= 0) groundCracks.splice(i, 1);
+            }
+            // Shrinking Sword-Formation Zone timer (activates at 15s)
+            if (p1.alive && ai.alive) {
+              roundTime += dt;
+              if (!zoneActive && roundTime >= ZONE_START_TIME) {
+                zoneActive = true;
+                spawnFloat(ZONE_CX, ZONE_CY - 40, 0, '水墨剑阵开启 · 缩圈逼战!', '#fb7185');
+              }
+              if (zoneActive) {
+                zoneRx = Math.max(115, zoneRx - 15 * dt);
+                zoneRy = Math.max(66, zoneRy - 8 * dt);
+              }
+            }
+
+            handlePlayerInput();
+            updateAI(dt);
+            updateFighter(p1, dt, ai);
+            updateFighter(ai, dt, p1);
+            updateProjectiles(dt);
+            updateFx(dt);
+
+            if (roundEndTimer > 0) {
+              roundEndTimer -= dt;
+              if (roundEndTimer <= 0) {
+                roundNum++;
+                resetRound(false);
+              }
+            }
+          }
+          if (screenShake > 0) screenShake = Math.max(0, screenShake - rawDt * 42);
+          updateHudBars();
+        } else {
+          updateFx(rawDt);
+        }
+
+        for (const k in justPressed) delete justPressed[k];
+
+        ctx.save();
+        if (screenShake > 0) {
+          ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
+        }
+        drawArena();
+        drawGroundCracks();
+        drawSwordFormation();
+        drawGroundTelegraphs();
+        drawSlashTrails();
+
+        // Depth sort fighters by ground Y (2.5D occlusion!)
+        const sorted = [p1, ai].sort((a, b) => a.y - b.y);
+        for (const f of sorted) drawFighter(f);
+
+        drawProjectiles();
+        drawFx();
+        drawKillFlash();
+        ctx.restore();
+
+        requestAnimationFrame(loop);
+      }
+      requestAnimationFrame(loop);
+
+      // --- Immersive Fullscreen & Forced Landscape Logic ---
+      function applyImmersiveClasses() {
+        stageWrapper.classList.toggle('immersive', isImmersive);
+        stageWrapper.classList.toggle('rotated', isImmersive && isRotated);
+        immersiveHud.classList.toggle('hidden', !isImmersive);
+        document.body.style.overflow = isImmersive ? 'hidden' : '';
+      }
+
+      async function enterImmersive() {
+        isImmersive = true;
+        // Auto-enable touch controls when entering fullscreen on mobile/narrow viewports
+        if (window.innerWidth < 900 || ('ontouchstart' in window)) {
+          touchEnabled = true;
+          syncTouchVisibility();
+        }
+        // Try native fullscreen & landscape orientation lock (gracefully falls back to CSS immersive)
+        try {
+          const el = document.documentElement;
+          if (!document.fullscreenElement && el.requestFullscreen) {
+            await el.requestFullscreen();
+          } else if (el.webkitRequestFullscreen) {
+            el.webkitRequestFullscreen();
+          }
+        } catch (_) {}
+        try {
+          if (screen.orientation && screen.orientation.lock) {
+            await screen.orientation.lock('landscape');
+          }
+        } catch (_) {}
+
+        // If device is still portrait (e.g. iOS Safari or rotation-locked phone), apply CSS 90° rotation!
+        isRotated = window.innerHeight > window.innerWidth;
+        applyImmersiveClasses();
+      }
+
+      function exitImmersive() {
+        isImmersive = false;
+        isRotated = false;
+        applyImmersiveClasses();
+        try {
+          if (document.fullscreenElement && document.exitFullscreen) {
+            document.exitFullscreen();
+          }
+        } catch (_) {}
+        try {
+          if (screen.orientation && screen.orientation.unlock) {
+            screen.orientation.unlock();
+          }
+        } catch (_) {}
+      }
+
+      window.addEventListener('resize', () => {
+        if (!isImmersive) return;
+        // If user physically turns phone to landscape, automatically disable CSS rotation
+        if (window.innerWidth >= window.innerHeight && isRotated) {
+          isRotated = false;
+          applyImmersiveClasses();
+        }
+      });
+
+      document.getElementById('btnFullscreenTop').addEventListener('click', () => {
+        enterImmersive();
+      });
+      document.getElementById('btnExitFs').addEventListener('click', () => {
+        exitImmersive();
+      });
+      document.getElementById('btnRotateFs').addEventListener('click', () => {
+        isRotated = !isRotated;
+        applyImmersiveClasses();
+      });
+
+      // --- Touch Joystick & Buttons (Multi-touch + Forced-Landscape Coordinate Transform) ---
+      const joyZone = document.getElementById('joyZone');
+      const joyBase = document.getElementById('joyBase');
+      const joyKnob = document.getElementById('joyKnob');
+      const JOY_MAX = 42;
+
+      function updateJoyFromPoint(clientX, clientY) {
+        const rect = joyBase.getBoundingClientRect();
+        const cx = rect.left + rect.width / 2;
+        const cy = rect.top + rect.height / 2;
+        const vx = clientX - cx;
+        const vy = clientY - cy;
+
+        // When stageWrapper is CSS-rotated 90° CW: visual +X = viewport +Y, visual +Y = viewport -X
+        let dx = isRotated ? vy : vx;
+        let dy = isRotated ? -vx : vy;
+
+        const dist = Math.hypot(dx, dy);
+        if (dist > JOY_MAX) {
+          dx = (dx / dist) * JOY_MAX;
+          dy = (dy / dist) * JOY_MAX;
+        }
+        joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+        joyState.dx = dx / JOY_MAX;
+        joyState.dy = dy / JOY_MAX;
+      }
+
+      function resetJoy() {
+        joyState.active = false;
+        joyState.id = null;
+        joyState.dx = 0;
+        joyState.dy = 0;
+        joyKnob.style.transform = 'translate(0px, 0px)';
+      }
+
+      joyZone.addEventListener('pointerdown', (e) => {
+        if (!started) return;
+        e.preventDefault();
+        joyZone.setPointerCapture(e.pointerId);
+        joyState.active = true;
+        joyState.id = e.pointerId;
+        updateJoyFromPoint(e.clientX, e.clientY);
+      });
+      joyZone.addEventListener('pointermove', (e) => {
+        if (joyState.active && e.pointerId === joyState.id) {
+          e.preventDefault();
+          updateJoyFromPoint(e.clientX, e.clientY);
+        }
+      });
+      joyZone.addEventListener('pointerup', (e) => {
+        if (e.pointerId === joyState.id) resetJoy();
+      });
+      joyZone.addEventListener('pointercancel', resetJoy);
+
+      function bindTouchBtn(id, fn) {
+        const el = document.getElementById(id);
+        el.addEventListener('pointerdown', (e) => {
+          if (!started) return;
+          e.preventDefault();
+          e.stopPropagation();
+          el.classList.add('pressed');
+          ensureAudio();
+          fn();
+        });
+        const release = () => el.classList.remove('pressed');
+        el.addEventListener('pointerup', release);
+        el.addEventListener('pointercancel', release);
+        el.addEventListener('pointerleave', release);
+      }
+
+      bindTouchBtn('btnAttack', () => tryAttack(p1, ai));
+      bindTouchBtn('btnDodge', () => tryDodge(p1, p1.angle));
+      bindTouchBtn('btnRanged', () => tryThrow(p1, ai));
+      bindTouchBtn('btnDash', () => tryDash(p1, p1.angle));
+      bindTouchBtn('btnJump', () => tryJump(p1));
+
+      // --- UI Controls & Touch Layout Customizer ---
+      function syncTouchVisibility() {
+        touchLayer.classList.toggle('hidden', !touchEnabled);
+        document.getElementById('toggleTouch').textContent = touchEnabled ? '📱 触屏键位: 开' : '📱 触屏键位: 关';
+      }
+      syncTouchVisibility();
+
+      const layoutPanel = document.getElementById('layoutPanel');
+      const rightCluster = document.getElementById('rightCluster');
+      const marginSlider = document.getElementById('marginSlider');
+      const marginVal = document.getElementById('marginVal');
+
+      let layoutPrefs = { joyPos: 'mid', rightPos: 'bot', margin: 28, scale: 1 };
+      try {
+        const saved = JSON.parse(localStorage.getItem('wuxia_layout_prefs') || 'null');
+        if (saved) layoutPrefs = { ...layoutPrefs, ...saved };
+      } catch (_) {}
+
+      function applyLayoutPrefs() {
+        const m = Number(layoutPrefs.margin) || 28;
+        const s = Number(layoutPrefs.scale) || 1;
+        marginSlider.value = String(m);
+        marginVal.textContent = `${m}px`;
+
+        // Left Joystick Position
+        joyZone.style.left = `${m}px`;
+        joyZone.style.transformOrigin = 'left center';
+        if (layoutPrefs.joyPos === 'mid') {
+          joyZone.style.top = '50%';
+          joyZone.style.bottom = 'auto';
+          joyZone.style.transform = `translateY(-50%) scale(${s})`;
+        } else if (layoutPrefs.joyPos === 'top') {
+          joyZone.style.top = `${Math.max(44, m + 16)}px`;
+          joyZone.style.bottom = 'auto';
+          joyZone.style.transform = `scale(${s})`;
+          joyZone.style.transformOrigin = 'top left';
+        } else {
+          joyZone.style.top = 'auto';
+          joyZone.style.bottom = `${m}px`;
+          joyZone.style.transform = `scale(${s})`;
+          joyZone.style.transformOrigin = 'bottom left';
+        }
+
+        // Right Skill Cluster Position
+        rightCluster.style.right = `${m}px`;
+        if (layoutPrefs.rightPos === 'mid') {
+          rightCluster.style.top = '50%';
+          rightCluster.style.bottom = 'auto';
+          rightCluster.style.transformOrigin = 'right center';
+          rightCluster.style.transform = `translateY(-50%) scale(${s})`;
+        } else {
+          rightCluster.style.top = 'auto';
+          rightCluster.style.bottom = `${m}px`;
+          rightCluster.style.transformOrigin = 'bottom right';
+          rightCluster.style.transform = `scale(${s})`;
+        }
+
+        // Highlight active preset buttons
+        document.querySelectorAll('.joypos-btn').forEach((b) => {
+          const on = b.dataset.joypos === layoutPrefs.joyPos;
+          b.classList.toggle('bg-teal-600', on);
+          b.classList.toggle('bg-white/15', !on);
+        });
+        document.querySelectorAll('.rightpos-btn').forEach((b) => {
+          const on = b.dataset.rightpos === layoutPrefs.rightPos;
+          b.classList.toggle('bg-teal-600', on);
+          b.classList.toggle('bg-white/15', !on);
+        });
+        document.querySelectorAll('.uiscale-btn').forEach((b) => {
+          const on = Number(b.dataset.uiscale) === s;
+          b.classList.toggle('bg-teal-600', on);
+          b.classList.toggle('bg-white/15', !on);
+        });
+
+        try { localStorage.setItem('wuxia_layout_prefs', JSON.stringify(layoutPrefs)); } catch (_) {}
+      }
+      applyLayoutPrefs();
+
+      function toggleLayoutPanel() {
+        if (!touchEnabled) {
+          touchEnabled = true;
+          syncTouchVisibility();
+        }
+        layoutPanel.classList.toggle('hidden');
+      }
+
+      document.getElementById('btnLayoutTop').addEventListener('click', toggleLayoutPanel);
+      document.getElementById('btnLayoutFs').addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleLayoutPanel();
+      });
+      document.getElementById('closeLayoutPanel').addEventListener('click', () => {
+        layoutPanel.classList.add('hidden');
+      });
+
+      document.querySelectorAll('.joypos-btn').forEach((b) => b.addEventListener('click', () => {
+        layoutPrefs.joyPos = b.dataset.joypos;
+        applyLayoutPrefs();
+      }));
+      document.querySelectorAll('.rightpos-btn').forEach((b) => b.addEventListener('click', () => {
+        layoutPrefs.rightPos = b.dataset.rightpos;
+        applyLayoutPrefs();
+      }));
+      document.querySelectorAll('.uiscale-btn').forEach((b) => b.addEventListener('click', () => {
+        layoutPrefs.scale = Number(b.dataset.uiscale);
+        applyLayoutPrefs();
+      }));
+      marginSlider.addEventListener('input', (e) => {
+        layoutPrefs.margin = Number(e.target.value);
+        applyLayoutPrefs();
+      });
+
+      document.getElementById('toggleTouch').addEventListener('click', () => {
+        touchEnabled = !touchEnabled;
+        syncTouchVisibility();
+        canvas.focus();
+      });
+
+      function setMelee(id) {
+        p1.meleeId = id;
+        document.querySelectorAll('.melee-btn').forEach((btn) => {
+          const active = btn.dataset.melee === id;
+          btn.classList.toggle('bg-[var(--primary)]', active);
+          btn.classList.toggle('text-[var(--primary-foreground)]', active);
+          btn.classList.toggle('bg-[var(--background)]', !active);
+        });
+        document.querySelectorAll('.fs-melee').forEach((btn) => {
+          const active = btn.dataset.melee === id;
+          btn.classList.toggle('bg-sky-500', active);
+          btn.classList.toggle('bg-white/15', !active);
+        });
+        updateHudText();
+      }
+
+      function setRanged(id) {
+        p1.rangedId = id;
+        document.querySelectorAll('.ranged-btn').forEach((btn) => {
+          const active = btn.dataset.ranged === id;
+          btn.classList.toggle('bg-[var(--primary)]', active);
+          btn.classList.toggle('text-[var(--primary-foreground)]', active);
+          btn.classList.toggle('bg-[var(--background)]', !active);
+        });
+        document.querySelectorAll('.fs-ranged').forEach((btn) => {
+          const active = btn.dataset.ranged === id;
+          btn.classList.toggle('bg-rose-500', active);
+          btn.classList.toggle('bg-white/15', !active);
+        });
+        updateHudText();
+      }
+
+      function setAiMode(mode) {
+        aiMode = mode;
+        document.querySelectorAll('.ai-btn').forEach((btn) => {
+          const active = btn.dataset.ai === mode;
+          btn.classList.toggle('bg-[var(--primary)]', active);
+          btn.classList.toggle('text-[var(--primary-foreground)]', active);
+          btn.classList.toggle('text-[var(--muted-foreground)]', !active);
+        });
+        if (started) resetRound(true);
+      }
+
+      document.querySelectorAll('.melee-btn, .fs-melee').forEach((b) => b.addEventListener('click', () => { setMelee(b.dataset.melee); canvas.focus(); }));
+      document.querySelectorAll('.ranged-btn, .fs-ranged').forEach((b) => b.addEventListener('click', () => { setRanged(b.dataset.ranged); canvas.focus(); }));
+      document.querySelectorAll('.ai-btn').forEach((b) => b.addEventListener('click', () => { setAiMode(b.dataset.ai); canvas.focus(); }));
+
+      document.getElementById('toggleSound').addEventListener('click', (e) => {
+        soundEnabled = !soundEnabled;
+        e.currentTarget.textContent = soundEnabled ? '🔊 音效' : '🔇 静音';
+        canvas.focus();
+      });
+
+      document.getElementById('resetMatch').addEventListener('click', () => {
+        started = true;
+        focusOverlay.classList.add('hidden');
+        resetRound(true);
+        canvas.focus();
+      });
+
+      function startGame(goFullscreen) {
+        started = true;
+        focusOverlay.classList.add('hidden');
+        ensureAudio();
+        resetRound(true);
+        if (goFullscreen) enterImmersive();
+        canvas.focus();
+      }
+
+      document.getElementById('startFullscreenBtn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        startGame(true);
+      });
+      document.getElementById('startWindowBtn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        startGame(false);
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'Escape' && isImmersive) {
+          exitImmersive();
+          return;
+        }
+        if (!started) return;
+        if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+        if (!keys[e.code]) justPressed[e.code] = true;
+        keys[e.code] = true;
+      });
+      window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+      canvas.addEventListener('mousedown', (e) => {
+        if (!started || touchEnabled) return;
+        canvas.focus();
+        if (e.button === 0) justPressed['MouseLeft'] = true;
+        if (e.button === 2) justPressed['MouseRight'] = true;
+      });
+      canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+      setMelee('katana');
+      setRanged('shuriken');
+      setAiMode('normal');
+    })();
+  </script>
+</body>
+</html>
